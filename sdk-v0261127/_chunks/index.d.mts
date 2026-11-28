@@ -6849,6 +6849,8 @@ export interface WasiExecStats {
   started: number;
   running: number;
   failed: number;
+  /** wasi-threads threads running now (besides their programs' own). */
+  threads: number;
   /** Requests made to kwwasi. */
   requests: number;
   /** Modules kwwasi sent (it sends none the host has), and compiled modules kept. */

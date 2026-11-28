@@ -1,4 +1,4 @@
-import { createKernel } from './sdk/web.mjs';
+import { createKernel } from './sdk-v0261127/web.mjs';
 import { enableTerminal } from './terminal/session.js';
 
 const status = document.querySelector('#status');
@@ -84,7 +84,7 @@ async function boot(backupFile) {
       template: new Uint8Array(await image.arrayBuffer()) };
   }
   const [alpine, disk] = await Promise.all([
-    fetch('./alpine.erofs'),
+    fetch('./alpine.erofs?v=3b71fa5'),
     loadDisk('./node-red.kwsparse.gz?v=3', 'node-red-aarch64-data'),
   ]);
   if (!alpine.ok) throw new Error(localize('Alpine を取得できませんでした。', 'Could not download Alpine.') + ' HTTP ' + alpine.status);

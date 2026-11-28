@@ -18,7 +18,7 @@ Your changes are saved in the session running in that tab. Reloading the entire 
 
 ## How it works
 
-- The demo starts unkernel `v0.2.0-261126-fd204d3` in a Web Worker and mounts `alpine.erofs` as the Alpine root filesystem. It loads Node-RED 5.0.10 and Node.js 24.22.3 from a compressed ext4 image.
+- The demo starts unkernel `v0.2.0-261127-3b71fa5` in a Web Worker and mounts `alpine.erofs` as the Alpine root filesystem. It loads Node-RED 5.0.10 and Node.js 24.22.3 from a compressed ext4 image.
 - The parent page keeps the guest's Web Worker running and opens the Node-RED editor in an iframe with its own URL. The editor loads JavaScript, CSS, and the flow API relative to that URL.
 - The service worker forwards HTTP requests under `editor/<session-id>/` to the tab that started the guest. The parent page then uses unkernel's `vm.fetch()` to send them to Node-RED in the guest. The editor receives live notifications from the guest's WebSocket through HTTP polling.
 - **Reload editor** reloads the iframe. The guest keeps running, so deployed flows and installed nodes remain available. Deploy or export any pending edits first.
@@ -130,9 +130,9 @@ The license for this demo's own code is under consideration. Bundled third-party
 
 | Distributed file | License and upstream project |
 | --- | --- |
-| unkernel JavaScript SDK in `sdk/` | MIT. [unkernel MIT license](https://github.com/pithings/unkernel/blob/fd204d3/LICENSE-MIT) |
-| `sdk/unkernel.wasm` | The unkernel Linux kernel component is GPL-2.0-only. [unkernel GPL license](https://github.com/pithings/unkernel/blob/fd204d3/LICENSE) · [Upstream revision](https://github.com/pithings/unkernel/tree/fd204d3) |
-| `alpine.erofs` | Alpine userspace for AArch64. [Upstream release](https://github.com/pithings/unkernel/releases/tag/v0.2.0-261126-fd204d3) |
+| unkernel JavaScript SDK in `sdk-v0261127/` | MIT. [unkernel MIT license](https://github.com/pithings/unkernel/blob/3b71fa5/LICENSE-MIT) |
+| `sdk-v0261127/unkernel.wasm` | The unkernel Linux kernel component is GPL-2.0-only. [unkernel GPL license](https://github.com/pithings/unkernel/blob/3b71fa5/LICENSE) · [Upstream revision](https://github.com/pithings/unkernel/tree/3b71fa5) |
+| `alpine.erofs` | Alpine userspace for AArch64. [Upstream release](https://github.com/pithings/unkernel/releases/tag/v0.2.0-261127-3b71fa5) |
 | `node-red.kwsparse.gz` | Includes [Node-RED (Apache-2.0)](https://github.com/node-red/node-red/blob/main/LICENSE), [Node.js and bundled components](https://github.com/nodejs/node/blob/v24.22.3/LICENSE), Alpine libraries, and npm dependencies. |
 | xterm.js and the fit addon in `terminal/` | MIT. [xterm.js license](terminal/LICENSE-xterm) · [Fit addon license](terminal/LICENSE-addon-fit) |
 

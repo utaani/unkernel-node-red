@@ -15544,7 +15544,7 @@ function tierFields(tiers) {
 	};
 }
 const byTime = (a, b) => b.timeSamples - a.timeSamples || b.insnSamples - a.insnSamples;
-const hex$1 = (v) => `0x${v.toString(16)}`;
+const hex$2 = (v) => `0x${v.toString(16)}`;
 const decoder$1 = new TextDecoder();
 function profAddr(k) {
 	const g = k.exports?.kw_prof;
@@ -15792,7 +15792,7 @@ var Profiler = class {
 		if (!p) this.procPageMap.set(pkey, p = {
 			comm,
 			pid,
-			page: hex$1(page),
+			page: hex$2(page),
 			path,
 			timeSamples: 0,
 			insnSamples: 0
@@ -15819,7 +15819,7 @@ var Profiler = class {
 			const out = {
 				comm: r.comm,
 				pid: r.pid,
-				pc: hex$1(r.pc),
+				pc: hex$2(r.pc),
 				timeSamples: r.time,
 				kernelSamples: r.kernel,
 				insnSamples: r.insns
@@ -15832,7 +15832,7 @@ var Profiler = class {
 					bn = n;
 				}
 				if (bn) {
-					out.prevBlockPc = hex$1(bb);
+					out.prevBlockPc = hex$2(bb);
 					out.prevBlockShare = Math.round(bn / r.time * 1e3) / 1e3;
 				}
 			}
@@ -15841,7 +15841,7 @@ var Profiler = class {
 		const procs = (a) => a.pids.size;
 		const sites = [...this.siteMap.values()].map((a) => ({
 			path: a.path,
-			off: hex$1(a.at),
+			off: hex$2(a.at),
 			...a.pid !== void 0 ? { pid: a.pid } : {},
 			processes: procs(a),
 			comm: topComm(a),
@@ -15851,7 +15851,7 @@ var Profiler = class {
 		})).sort(byTime);
 		const pages = [...this.pageMap.values()].map((a) => ({
 			path: a.path,
-			page: hex$1(a.at),
+			page: hex$2(a.at),
 			...a.pid !== void 0 ? { pid: a.pid } : {},
 			processes: procs(a),
 			comm: topComm(a),
@@ -19564,7 +19564,7 @@ const SB = 1024;
 const HEAD = 65536;
 const EROFS_MAGIC = 3774210530;
 const EXT4_MAGIC = 61267;
-const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+const hex$1 = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 const label = (b) => new TextDecoder().decode(b.subarray(0, b.indexOf(0) < 0 ? b.length : b.indexOf(0)));
 function hash53(b) {
 	let h1 = 3735928559, h2 = 1103547991;
@@ -19582,12 +19582,12 @@ function probeDistro(head) {
 	const dv = new DataView(head.buffer, head.byteOffset, head.byteLength);
 	if (dv.getUint32(SB, true) === EROFS_MAGIC) return {
 		fs: "erofs",
-		uuid: hex(head.subarray(1072, 1088)),
+		uuid: hex$1(head.subarray(1072, 1088)),
 		label: label(head.subarray(1088, 1104))
 	};
 	if (dv.getUint16(1080, true) === EXT4_MAGIC) return {
 		fs: "ext4",
-		uuid: hex(head.subarray(1128, 1144)),
+		uuid: hex$1(head.subarray(1128, 1144)),
 		label: label(head.subarray(1144, 1160))
 	};
 	return null;
@@ -22097,6 +22097,14 @@ async function checkSupport() {
 	};
 }
 const WASI_MODULES = ["wasi_snapshot_preview1", "wasi_unstable"];
+const WASI_THREAD_SPAWN = {
+	module: "wasi",
+	name: "thread-spawn"
+};
+const WASI_MEMORY = {
+	module: "env",
+	name: "memory"
+};
 const CH_INITIAL = 262208;
 const CH_MAX = 67108936;
 function channelRoom(sab, bytes) {
@@ -22110,6 +22118,24 @@ function channelRoom(sab, bytes) {
 	return true;
 }
 Atomics.pause;
+const originNs = BigInt(Math.round(performance.timeOrigin * 1e6));
+function hostClockNs() {
+	return originNs + BigInt(Math.round(performance.now() * 1e6));
+}
+(() => {
+	const p = globalThis.process;
+	const f = p?.threadCpuUsage;
+	if (typeof f !== "function") return void 0;
+	try {
+		f.call(p);
+	} catch {
+		return;
+	}
+	return () => {
+		const u = f.call(p);
+		return u.user + u.system;
+	};
+})();
 var Enc = class {
 	#buf = /* @__PURE__ */ new Uint8Array(64);
 	#dv = new DataView(this.#buf.buffer);
@@ -22219,6 +22245,7 @@ function serveWasiProgramsWith(vsock, opts) {
 	const stats = {
 		started: 0,
 		running: 0,
+		threads: 0,
 		failed: 0,
 		requests: 0,
 		received: 0,
@@ -22230,15 +22257,17 @@ function serveWasiProgramsWith(vsock, opts) {
 	const cache = new ModuleCache(opts.moduleCache?.count ?? 16, opts.moduleCache?.bytes ?? 512 << 20, stats);
 	const pool = new WorkerPool(opts.spawn, opts.idleWorkers ?? 2, stats);
 	const shared = opts.sharedMemory ?? wasiSharedChannelAvailable();
+	const ctx = {
+		log,
+		maxModule,
+		stats,
+		cache,
+		pool,
+		shared,
+		programs: /* @__PURE__ */ new Map()
+	};
 	const listener = vsock.listen(port, (conn) => {
-		runProgram(conn, {
-			log,
-			maxModule,
-			stats,
-			cache,
-			pool,
-			shared
-		}).catch((e) => log(`[wasi] ${errorText(e)}`));
+		accept(conn, ctx).catch((e) => log(`[wasi] ${errorText(e)}`));
 	});
 	return {
 		port,
@@ -22249,6 +22278,80 @@ function serveWasiProgramsWith(vsock, opts) {
 			pool.close();
 		}
 	};
+}
+const CLOCK_BEST_NS = 10000000000n;
+function programClock(ctx, real, mono, host) {
+	const sample = mono - host, best = ctx.clockBest;
+	let offset = sample;
+	if (best && host - best.at < CLOCK_BEST_NS && best.offset > sample) offset = best.offset;
+	else ctx.clockBest = {
+		offset,
+		at: host
+	};
+	return {
+		mono: offset,
+		real: offset + real - mono,
+		start: host
+	};
+}
+function importedMemory(b) {
+	let at = 8;
+	const byte = () => {
+		if (at >= b.length) throw new RangeError("truncated module");
+		return b[at++];
+	};
+	const leb = () => {
+		let v = 0;
+		for (let shift = 0;; shift += 7) {
+			const c = byte();
+			v += (c & 127) * 2 ** shift;
+			if (!(c & 128)) return v;
+		}
+	};
+	const name = () => {
+		const n = leb();
+		const s = utf8d.decode(b.subarray(at, at + n));
+		at += n;
+		return s;
+	};
+	const valtype = () => {
+		const t = byte();
+		if (t === 99 || t === 100) leb();
+	};
+	while (at < b.length) {
+		const id = byte(), size = leb(), end = at + size;
+		if (id > 5) return void 0;
+		if (id === 5) {
+			if (leb() > 0 && byte() & 4) return {
+				initial: 0,
+				shared: false,
+				memory64: true,
+				own: true
+			};
+			return;
+		}
+		if (id === 2) for (let n = leb(); n > 0; n--) {
+			const mod = name(), field = name(), kind = byte();
+			if (kind === 0) leb();
+			else if (kind === 1 || kind === 2) {
+				if (kind === 1) valtype();
+				const flags = byte(), initial = leb(), maximum = flags & 1 ? leb() : void 0;
+				if (kind === 2 && mod === WASI_MEMORY.module && field === WASI_MEMORY.name) return {
+					initial,
+					maximum,
+					shared: (flags & 2) !== 0,
+					memory64: (flags & 4) !== 0
+				};
+			} else if (kind === 3) {
+				valtype();
+				byte();
+			} else if (kind === 4) {
+				byte();
+				leb();
+			} else return;
+		}
+		at = end;
+	}
 }
 var ModuleCache = class ModuleCache {
 	#modules = /* @__PURE__ */ new Map();
@@ -22305,8 +22408,15 @@ var ModuleCache = class ModuleCache {
 			key,
 			module: had.module
 		};
+		let memory;
+		try {
+			memory = importedMemory(bytes);
+		} catch {}
 		const e = {
-			module: WebAssembly.compile(bytes),
+			module: WebAssembly.compile(bytes).then((module) => ({
+				module,
+				memory
+			})),
 			bytes: bytes.length
 		};
 		e.module.catch(() => {
@@ -22354,27 +22464,39 @@ async function receiveModule(reader, size, identity) {
 		};
 	}
 }
-async function runProgram(conn, ctx) {
+async function accept(conn, ctx) {
 	const reader = new ByteReader(conn.readable);
-	const writer = conn.writable.getWriter();
-	const send = (b) => {
-		writer.write(b).catch(() => {});
-	};
-	const exit = (code, msg = "") => {
-		send(new Enc().u32(code).bytes(utf8.encode(msg)).frame(3));
-		writer.close().catch(() => {});
-	};
 	const head = await reader.exact(8);
 	if (!head) return conn.reset();
 	const hv = view(head);
 	const op = hv.getUint32(0, true);
 	const len = hv.getUint32(4, true);
-	if (op !== 1 || len > MAX_FRAME) {
+	if (op !== 1 && op !== 7 || len > MAX_FRAME) {
 		ctx.log(`[wasi] bad first frame (op ${op}, ${len} bytes)`);
 		return conn.reset();
 	}
-	const start = await reader.exact(len);
-	if (!start) return conn.reset();
+	const payload = await reader.exact(len);
+	if (!payload) return conn.reset();
+	return op === 1 ? runProgram(conn, reader, payload, ctx) : attachThread(conn, reader, payload, ctx);
+}
+function attachThread(conn, reader, t, ctx) {
+	const tv = view(t);
+	const prog = t.length === 28 && tv.getUint32(0, true) === 3 ? ctx.programs.get(hex(t.subarray(4, 20))) : void 0;
+	if (!prog || prog.ended) {
+		ctx.log("[wasi] a thread of no running program; connection reset");
+		return conn.reset();
+	}
+	const tid = tv.getUint32(20, true), arg = tv.getUint32(24, true);
+	prog.run(new Link(conn, reader, ctx, prog.name, () => prog.end()), {
+		tid,
+		arg
+	});
+}
+const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+async function runProgram(conn, reader, start, ctx) {
+	const host = hostClockNs();
+	let prog;
+	const link = new Link(conn, reader, ctx, "", () => prog?.end());
 	const sv = view(start);
 	let at = 0;
 	const u32 = () => {
@@ -22388,16 +22510,18 @@ async function runProgram(conn, ctx) {
 		at += n;
 		return s;
 	};
-	let args, env, identity, size, unsettled;
+	let args, env, identity, size, unsettled, clock;
 	const preopens = [];
 	try {
 		const version = u32();
-		if (version !== 2) return exit(126, `kwwasi: protocol version ${version}, the host speaks 2`);
+		if (version !== 3) return link.exit(126, `kwwasi: protocol version ${version}, the host speaks 3`);
 		const argc = u32(), envc = u32(), npre = u32();
 		identity = start.slice(at, at + IDENTITY);
 		size = Number(sv.getBigUint64(at, true));
 		unsettled = (sv.getBigUint64(at + IDENTITY, true) & 1n) !== 0n;
 		at += 48;
+		clock = programClock(ctx, sv.getBigUint64(at, true), sv.getBigUint64(at + 8, true), host);
+		at += 16;
 		args = Array.from({ length: argc }, str);
 		env = Array.from({ length: envc }, str);
 		for (let i = 0; i < npre; i++) {
@@ -22409,16 +22533,19 @@ async function runProgram(conn, ctx) {
 		return conn.reset();
 	}
 	const name = utf8d.decode(args[0] ?? /* @__PURE__ */ new Uint8Array());
-	if (size > ctx.maxModule) return exit(126, `kwwasi: ${name}: ${size} bytes, larger than the host takes (${ctx.maxModule})`);
-	let module;
+	link.name = name;
+	if (size > ctx.maxModule) return link.exit(126, `kwwasi: ${name}: ${size} bytes, larger than the host takes (${ctx.maxModule})`);
+	const token = /* @__PURE__ */ new Uint8Array(16);
+	crypto.getRandomValues(token);
+	let compiled;
 	const got = unsettled ? void 0 : await ctx.cache.acquire(Array.from(identity).join(","));
 	if (got && "module" in got) {
-		send(new Enc().u32(0).frame(4));
-		module = got.module;
+		link.send(new Enc().u32(0).bytes(token).frame(4));
+		compiled = got.module;
 	} else {
 		let key;
 		try {
-			send(new Enc().u32(1).frame(4));
+			link.send(new Enc().u32(1).bytes(token).frame(4));
 			const bytes = await receiveModule(reader, size, identity);
 			if (!bytes) {
 				ctx.log(`[wasi] ${name}: kwwasi did not send the module; connection reset`);
@@ -22427,131 +22554,326 @@ async function runProgram(conn, ctx) {
 			ctx.stats.received++;
 			const c = await ctx.cache.compile(bytes.bytes);
 			try {
-				module = await c.module;
+				compiled = await c.module;
 			} catch (e) {
-				return exit(126, `kwwasi: ${name}: not a valid WebAssembly module: ${e.message}`);
+				return link.exit(126, `kwwasi: ${name}: not a valid WebAssembly module: ${e.message}`);
 			}
 			if (bytes.same) key = c.key;
 		} finally {
 			got?.claim(key);
 		}
 	}
-	for (const imp of WebAssembly.Module.imports(module)) if (!WASI_MODULES.includes(imp.module)) return exit(126, `kwwasi: ${name}: imports ${imp.module}.${imp.name}; only wasi_snapshot_preview1 and wasi_unstable are provided`);
-	if (!WebAssembly.Module.exports(module).some((e) => e.name === "_start" && e.kind === "function")) return exit(126, `kwwasi: ${name}: no _start export (not a WASI command)`);
-	let worker;
-	try {
-		worker = ctx.pool.take();
-	} catch (e) {
-		return exit(126, `kwwasi: ${name}: cannot start a worker: ${e?.message ?? e}`);
+	const { module } = compiled;
+	let threads = false, memoryImport = false;
+	for (const imp of WebAssembly.Module.imports(module)) {
+		if (WASI_MODULES.includes(imp.module)) continue;
+		if (imp.module === WASI_MEMORY.module && imp.name === WASI_MEMORY.name && imp.kind === "memory") memoryImport = true;
+		else if (imp.module === WASI_THREAD_SPAWN.module && imp.name === WASI_THREAD_SPAWN.name && imp.kind === "function") threads = true;
+		else return link.exit(126, `kwwasi: ${name}: imports ${imp.module}.${imp.name}; only wasi_snapshot_preview1, wasi_unstable, and for wasi-threads wasi.thread-spawn and env.memory, are provided`);
 	}
-	ctx.stats.started++;
-	ctx.stats.running++;
-	let ended = false;
-	const end = (status, reusable = false) => {
-		if (ended) return;
-		ended = true;
-		ctx.stats.running--;
-		if (status) exit(status.code, status.msg);
-		reader.cancel();
-		if (ctl) Atomics.notify(ctl, 0);
-		ctx.pool.release(worker, reusable);
-	};
-	const replyHead = /* @__PURE__ */ new Uint8Array(8), replyView = view(replyHead);
-	const request = async (frame, place) => {
-		if (ended) return null;
-		ctx.stats.requests++;
-		send(frame);
-		const h = await reader.into(replyHead);
-		const len = h && replyView.getUint32(0, true) === 2 ? replyView.getUint32(4, true) : -1;
+	const exports = WebAssembly.Module.exports(module);
+	if (!exports.some((e) => e.name === "_start" && e.kind === "function")) return link.exit(126, `kwwasi: ${name}: no _start export (not a WASI command)`);
+	if (compiled.memory?.own) return link.exit(126, `kwwasi: ${name}: a wasm64 module (64-bit memory); WASI preview 1 is wasm32 only`);
+	const mem = memoryImport ? compiled.memory : void 0;
+	if (memoryImport && (!mem || mem.memory64)) return link.exit(126, `kwwasi: ${name}: imports a memory this host cannot make (${mem ? "64-bit" : "unreadable limits"})`);
+	if (threads && !mem?.shared) return link.exit(126, `kwwasi: ${name}: imports wasi.thread-spawn but no shared env.memory (wasi-threads needs one)`);
+	if (threads && !exports.some((e) => e.name === "wasi_thread_start" && e.kind === "function")) return link.exit(126, `kwwasi: ${name}: imports wasi.thread-spawn but exports no wasi_thread_start`);
+	if (mem?.shared && !ctx.shared) return link.exit(126, `kwwasi: ${name}: ${threads ? "a wasi-threads module" : "a module with a shared memory"} needs SharedArrayBuffer (Node, or a cross-origin isolated page), and this host passes requests as messages`);
+	let memory;
+	if (mem?.shared) try {
+		memory = new WebAssembly.Memory({
+			initial: mem.initial,
+			maximum: mem.maximum,
+			shared: true
+		});
+	} catch (e) {
+		return link.exit(126, `kwwasi: ${name}: cannot make its shared memory: ${e?.message ?? e}`);
+	}
+	prog = new Program(ctx, hex(token), name, compiled, {
+		args,
+		env,
+		preopens,
+		clock
+	}, memory);
+	prog.run(link);
+}
+var Link = class {
+	conn;
+	reader;
+	name;
+	stopped = false;
+	#writer;
+	#ctx;
+	#broken;
+	#replyHead = /* @__PURE__ */ new Uint8Array(8);
+	#replyView = view(this.#replyHead);
+	#queue = Promise.resolve();
+	#ctl;
+	cpu;
+	constructor(conn, reader, ctx, name, broken) {
+		this.conn = conn;
+		this.reader = reader;
+		this.name = name;
+		this.#writer = conn.writable.getWriter();
+		this.#ctx = ctx;
+		this.#broken = broken;
+	}
+	send(b) {
+		this.#writer.write(b).catch(() => {});
+	}
+	exit(code, msg = "") {
+		this.send(new Enc().u32(code).bytes(utf8.encode(msg)).frame(3));
+		this.closeWrite();
+	}
+	closeWrite() {
+		this.#writer.close().catch(() => {});
+	}
+	stop() {
+		if (this.stopped) return;
+		this.stopped = true;
+		this.reader.cancel();
+		if (this.#ctl) Atomics.notify(this.#ctl, 0);
+	}
+	async request(frame, place) {
+		if (this.stopped) return null;
+		this.#ctx.stats.requests++;
+		this.send(frame);
+		const h = await this.reader.into(this.#replyHead);
+		const len = h && this.#replyView.getUint32(0, true) === 2 ? this.#replyView.getUint32(4, true) : -1;
 		let body = null;
 		if (len >= 4) {
 			const at = place?.(len);
 			if (place && !at) {
-				ctx.log(`[wasi] ${name}: a reply of ${len} bytes from kwwasi; connection reset`);
-				conn.reset();
-				end();
+				this.#ctx.log(`[wasi] ${this.name}: a reply of ${len} bytes from kwwasi; connection reset`);
+				this.#fail();
 				return null;
 			}
-			body = at ? await reader.into(at) ? at : null : await reader.exact(len);
+			body = at ? await this.reader.into(at) ? at : null : await this.reader.exact(len);
 		}
-		if (ended) return null;
+		if (this.stopped) return null;
 		if (!body) {
-			if (h) ctx.log(`[wasi] ${name}: unexpected frame from kwwasi; connection reset`);
-			conn.reset();
-			end();
+			if (h) this.#ctx.log(`[wasi] ${this.name}: unexpected frame from kwwasi; connection reset`);
+			this.#fail();
 			return null;
 		}
 		return body;
-	};
-	let queue = Promise.resolve();
-	const channel = ctx.shared ? new SharedArrayBuffer(CH_INITIAL, { maxByteLength: CH_MAX }) : void 0;
-	const ctl = channel && new Int32Array(channel, 0, 16);
-	if (channel && ctl) {
+	}
+	#fail() {
+		this.conn.reset();
+		this.#broken();
+	}
+	queue(frame, reply) {
+		this.#queue = this.#queue.then(async () => {
+			const body = await this.request(frame);
+			if (body) reply(body);
+		});
+	}
+	after(f) {
+		this.#queue = this.#queue.then(f);
+	}
+	channel() {
+		const channel = new SharedArrayBuffer(CH_INITIAL, { maxByteLength: CH_MAX });
+		const ctl = this.#ctl = new Int32Array(channel, 0, 16);
+		const op = new Uint32Array(channel, 64, 1);
 		const serve = async () => {
 			let seen = 0;
 			for (;;) {
 				const w = Atomics.waitAsync(ctl, 0, seen);
 				if (w.async) await w.value;
-				if (ended) return;
+				if (this.stopped) return;
 				const seq = Atomics.load(ctl, 0);
 				if (seq === seen) continue;
 				seen = seq;
 				const len = Atomics.load(ctl, 2);
-				const body = await request(new Uint8Array(channel, 64, len), (n) => channelRoom(channel, n) ? new Uint8Array(channel, 64, n) : void 0);
-				if (!body) return;
-				Atomics.store(ctl, 2, body.length);
+				let n;
+				if (this.cpu && len === 8 && op[0] === 256) {
+					const ns = await this.cpu();
+					if (this.stopped) return;
+					const dv = new DataView(channel, 64, 12);
+					dv.setInt32(0, 0, true);
+					dv.setBigUint64(4, ns, true);
+					n = 12;
+				} else {
+					const body = await this.request(new Uint8Array(channel, 64, len), (n) => channelRoom(channel, n) ? new Uint8Array(channel, 64, n) : void 0);
+					if (!body) return;
+					n = body.length;
+				}
+				Atomics.store(ctl, 2, n);
 				Atomics.store(ctl, 1, seq);
 				Atomics.notify(ctl, 1);
 			}
 		};
-		ctx.stats.channels++;
+		this.#ctx.stats.channels++;
 		serve().catch((e) => {
-			ctx.log(`[wasi] ${name}: ${errorText(e)}`);
-			conn.reset();
-			end();
-		}).finally(() => ctx.stats.channels--);
+			this.#ctx.log(`[wasi] ${this.name}: ${errorText(e)}`);
+			this.#fail();
+		}).finally(() => this.#ctx.stats.channels--);
+		return channel;
 	}
-	worker.on = {
-		message: (m) => {
-			if (m.t === "request") queue = queue.then(async () => {
-				const body = await request(m.frame);
-				if (body) worker.ep.post({
+};
+const CPU_SAMPLE_MS = 250;
+async function partCpu(p) {
+	const ep = p.worker.ep;
+	if (ep.cpuUsage && p.final === void 0) {
+		let timer;
+		const us = await Promise.race([ep.cpuUsage().catch(() => void 0), new Promise((r) => timer = setTimeout(() => r(void 0), CPU_SAMPLE_MS))]);
+		clearTimeout(timer);
+		const base = p.cpu0 ? Atomics.load(p.cpu0, 4) : -1n;
+		if (us !== void 0 && base >= 0n) {
+			const ns = (BigInt(Math.round(us)) - base) * 1000n;
+			if (ns > p.seen) p.seen = ns;
+		}
+	}
+	return p.final ?? p.seen;
+}
+var Program = class {
+	name;
+	ended = false;
+	#ctx;
+	#token;
+	#compiled;
+	#start;
+	#memory;
+	#cpu;
+	#cpuDone;
+	#cpuLive;
+	#main;
+	#parts = /* @__PURE__ */ new Set();
+	constructor(ctx, token, name, compiled, start, memory) {
+		this.#ctx = ctx;
+		this.#token = token;
+		this.name = name;
+		this.#compiled = compiled;
+		this.#start = start;
+		this.#memory = memory;
+		if (memory) {
+			this.#cpu = new SharedArrayBuffer(16);
+			this.#cpuDone = new BigInt64Array(this.#cpu, 0, 1);
+			this.#cpuLive = new Int32Array(this.#cpu, 8, 1);
+		}
+	}
+	run(link, thread) {
+		const ctx = this.#ctx;
+		let worker;
+		try {
+			worker = ctx.pool.take();
+		} catch (e) {
+			const msg = `kwwasi: ${this.name}: cannot start a worker: ${e?.message ?? e}`;
+			if (thread) {
+				link.conn.reset();
+				this.end({
+					code: 126,
+					msg
+				});
+			} else link.exit(126, msg);
+			return;
+		}
+		const part = {
+			link,
+			worker,
+			tid: thread?.tid ?? 0,
+			done: false,
+			seen: 0n
+		};
+		this.#parts.add(part);
+		if (thread) ctx.stats.threads++;
+		else {
+			this.#main = part;
+			ctx.programs.set(this.#token, this);
+			ctx.stats.started++;
+			ctx.stats.running++;
+		}
+		const channel = ctx.shared ? link.channel() : void 0;
+		if (channel && this.#cpu) {
+			part.cpu0 = new BigInt64Array(channel, 0, 8);
+			Atomics.store(part.cpu0, 4, -1n);
+			Atomics.add(this.#cpuLive, 0, 1);
+			link.cpu = () => this.#othersCpu(part);
+		}
+		worker.on = {
+			message: (m) => {
+				if (m.t === "request") link.queue(m.frame, (body) => worker.ep.post({
 					t: "reply",
 					body
-				}, [body.buffer]);
-			});
-			else if (m.t === "exit") {
-				if (m.failed) ctx.stats.failed++;
-				queue = queue.then(() => end({
-					code: m.code,
-					msg: m.msg
-				}, true));
-			} else if (m.t === "log") ctx.log(m.msg);
-		},
-		gone: (e) => {
-			if (ended) return;
-			ctx.stats.failed++;
-			end({
-				code: 134,
-				msg: `kwwasi: ${name}: ${e ? e?.message ?? e : "its worker ended"}`
-			});
+				}, [body.buffer]));
+				else if (m.t === "exit") {
+					if (m.failed) ctx.stats.failed++;
+					link.after(() => this.end({
+						code: m.code,
+						msg: m.msg
+					}, worker));
+				} else if (m.t === "done") this.#threadDone(part, m.cpu);
+				else if (m.t === "log") ctx.log(m.msg);
+			},
+			gone: (e) => {
+				if (this.ended) return;
+				ctx.stats.failed++;
+				this.end({
+					code: 134,
+					msg: `kwwasi: ${this.name}: ${e ? e?.message ?? e : "its worker ended"}`
+				});
+			}
+		};
+		link.conn.closed.then(() => {
+			if (this.ended || part.done) return;
+			ctx.log(`[wasi] ${this.name}: kwwasi went away; worker${this.#parts.size > 1 ? "s" : ""} terminated`);
+			this.end();
+		});
+		const { module, memory: mem } = this.#compiled;
+		const start = {
+			t: "start",
+			module,
+			name: this.name,
+			...this.#start,
+			channel,
+			thread,
+			cpu: this.#cpu
+		};
+		if (this.#memory) start.memory = this.#memory;
+		else if (mem) start.memoryType = {
+			initial: mem.initial,
+			maximum: mem.maximum
+		};
+		worker.ep.post(start);
+	}
+	#threadDone(part, cpu) {
+		if (this.ended || part.done) return;
+		part.done = true;
+		if (part.cpu0) {
+			part.final = cpu ?? part.seen;
+			Atomics.add(this.#cpuDone, 0, part.final);
+			Atomics.sub(this.#cpuLive, 0, 1);
 		}
-	};
-	conn.closed.then(() => {
-		if (ended) return;
-		ctx.log(`[wasi] ${name}: kwwasi went away; worker terminated`);
-		end();
-	});
-	worker.ep.post({
-		t: "start",
-		module,
-		name,
-		args,
-		env,
-		preopens,
-		channel
-	});
-}
+		this.#parts.delete(part);
+		this.#ctx.stats.threads--;
+		part.link.stop();
+		part.link.closeWrite();
+		this.#ctx.pool.release(part.worker, true);
+	}
+	async #othersCpu(asker) {
+		let sum = Atomics.load(this.#cpuDone, 0);
+		const parts = [...this.#parts].filter((p) => p !== asker);
+		for (const ns of await Promise.all(parts.map(partCpu))) sum += ns;
+		return sum;
+	}
+	end(status, by) {
+		if (this.ended) return;
+		this.ended = true;
+		const ctx = this.#ctx;
+		ctx.programs.delete(this.#token);
+		ctx.stats.running--;
+		if (status) this.#main?.link.exit(status.code, status.msg);
+		for (const part of this.#parts) {
+			part.link.stop();
+			if (part !== this.#main) {
+				part.link.closeWrite();
+				ctx.stats.threads--;
+			}
+			ctx.pool.release(part.worker, part.worker === by);
+		}
+		this.#parts.clear();
+	}
+};
 var WorkerPool = class {
 	#spawn;
 	#idle = [];
