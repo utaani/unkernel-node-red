@@ -122,14 +122,15 @@ Windows で Node.js 版の Wisp リレーを使ったテストでは、「ノー
 
 ## ライセンス
 
-このデモ用に作成したコードのライセンスは検討中です。同梱の第三者ソフトウェアには、それぞれのライセンスが適用されます。
+このデモのために作成したコードは、[MIT ライセンス](LICENSE)で提供します。同梱の第三者ソフトウェアには、それぞれのライセンスが適用されます。
 
-| 配布物 | ライセンスと上流 |
+| 配布物 | ライセンスと上流情報 |
 | --- | --- |
 | `sdk-v0261127/` の unkernel JavaScript SDK | MIT。[unkernel の MIT ライセンス](https://github.com/pithings/unkernel/blob/3b71fa5/LICENSE-MIT) |
-| `sdk-v0261127/unkernel.wasm` | unkernel の Linux カーネル部分は GPL-2.0-only。[unkernel の GPL ライセンス](https://github.com/pithings/unkernel/blob/3b71fa5/LICENSE)・[使用版の上流コミット](https://github.com/pithings/unkernel/tree/3b71fa5) |
-| `alpine.erofs` | AArch64 版の Alpine ユーザーランド。[上流の配布物](https://github.com/pithings/unkernel/releases/tag/v0.2.0-261127-3b71fa5) |
-| `node-red.kwsparse.gz` | [Node-RED（Apache-2.0）](https://github.com/node-red/node-red/blob/main/LICENSE)、[Node.js と同梱コンポーネント](https://github.com/nodejs/node/blob/v24.22.3/LICENSE)、Alpine のライブラリ、npm 依存パッケージを収録 |
+| `sdk-v0261127/unkernel.wasm` | GPL-2.0-only の Linux カーネルと、初期ファイルシステム内の BusyBox などを含みます。[unkernel のライセンス情報](https://github.com/pithings/unkernel/blob/3b71fa5/THIRD-PARTY.md) |
+| `sdk-v0261127/virgl.mjs`、`virgl.wasm`、`kwvk-naga.wasm` | unkernel の GL 描画モジュールと Vulkan シェーダー変換モジュール。上流のライセンス情報では GPL-2.0-or-later とされています。[unkernel のライセンス情報](https://github.com/pithings/unkernel/blob/3b71fa5/THIRD-PARTY.md) |
+| `alpine.erofs` | AArch64 版 Alpine Linux のユーザーランド。BusyBox、`apk-tools`、`libapk`、`scanelf` など、GPL-2.0-only のパッケージを含みます。[使用した上流リリース](https://github.com/pithings/unkernel/releases/tag/v0.2.0-261127-3b71fa5) |
+| `node-red.kwsparse.gz` | [Node-RED（Apache-2.0）](https://github.com/node-red/node-red/blob/main/LICENSE)、[Node.js と同梱コンポーネント](https://github.com/nodejs/node/blob/v24.22.3/LICENSE)、Alpine のライブラリ、npm 依存パッケージを含みます。同梱の `libapk.so.3.0.0` は GPL-2.0-only です。 |
 | `terminal/` の xterm.js と fit アドオン | MIT。[xterm.js のライセンス](terminal/LICENSE-xterm)・[fit アドオンのライセンス](terminal/LICENSE-addon-fit) |
 
-配布物に含まれる第三者ソフトウェアのライセンス文書・著作権表示・NOTICE、および GPL 対象バイナリの対応ソースの提供方法は確認中です。表の上流リンクは使用したソフトウェアの参照先です。
+表は主な同梱物を示しています。第三者ソフトウェアのライセンス文書・著作権表示・NOTICE、および GPL 対象の配布バイナリに対応するソースの提供方法は確認中です。

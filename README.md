@@ -126,14 +126,15 @@ This demo is provided without warranty and is hosted within the [GitHub Pages us
 
 ## Licenses
 
-The license for this demo's own code is under consideration. Bundled third-party software is subject to its own licenses.
+Code written for this demo is available under the [MIT License](LICENSE). Bundled third-party software is subject to its own licenses.
 
-| Distributed file | License and upstream project |
+| Distributed file | License and upstream information |
 | --- | --- |
 | unkernel JavaScript SDK in `sdk-v0261127/` | MIT. [unkernel MIT license](https://github.com/pithings/unkernel/blob/3b71fa5/LICENSE-MIT) |
-| `sdk-v0261127/unkernel.wasm` | The unkernel Linux kernel component is GPL-2.0-only. [unkernel GPL license](https://github.com/pithings/unkernel/blob/3b71fa5/LICENSE) · [Upstream revision](https://github.com/pithings/unkernel/tree/3b71fa5) |
-| `alpine.erofs` | Alpine userspace for AArch64. [Upstream release](https://github.com/pithings/unkernel/releases/tag/v0.2.0-261127-3b71fa5) |
-| `node-red.kwsparse.gz` | Includes [Node-RED (Apache-2.0)](https://github.com/node-red/node-red/blob/main/LICENSE), [Node.js and bundled components](https://github.com/nodejs/node/blob/v24.22.3/LICENSE), Alpine libraries, and npm dependencies. |
-| xterm.js and the fit addon in `terminal/` | MIT. [xterm.js license](terminal/LICENSE-xterm) · [Fit addon license](terminal/LICENSE-addon-fit) |
+| `sdk-v0261127/unkernel.wasm` | Includes the GPL-2.0-only Linux kernel and BusyBox in the initial filesystem. [unkernel licensing information](https://github.com/pithings/unkernel/blob/3b71fa5/THIRD-PARTY.md) |
+| `sdk-v0261127/virgl.mjs`, `virgl.wasm`, and `kwvk-naga.wasm` | unkernel's GL renderer and Vulkan shader translator. Upstream lists these modules as GPL-2.0-or-later. [unkernel licensing information](https://github.com/pithings/unkernel/blob/3b71fa5/THIRD-PARTY.md) |
+| `alpine.erofs` | Alpine Linux userspace for AArch64. Includes GPL-2.0-only packages such as BusyBox, `apk-tools`, `libapk`, and `scanelf`. [Upstream release used](https://github.com/pithings/unkernel/releases/tag/v0.2.0-261127-3b71fa5) |
+| `node-red.kwsparse.gz` | Includes [Node-RED (Apache-2.0)](https://github.com/node-red/node-red/blob/main/LICENSE), [Node.js and bundled components](https://github.com/nodejs/node/blob/v24.22.3/LICENSE), Alpine libraries, and npm dependencies. The bundled `libapk.so.3.0.0` is GPL-2.0-only. |
+| xterm.js and its fit addon in `terminal/` | MIT. [xterm.js license](terminal/LICENSE-xterm) · [Fit addon license](terminal/LICENSE-addon-fit) |
 
-Third-party license texts, copyright notices, NOTICE files, and the way to make corresponding source available for GPL-covered binaries are under review. The links above identify the upstream projects and versions used.
+The table lists the main bundled components. Third-party license texts, copyright notices, NOTICE files, and how to provide corresponding source for the distributed GPL-covered binaries are under review.
