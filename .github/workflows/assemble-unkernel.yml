@@ -1,0 +1,38 @@
+name: Assemble the unkernel 3b71fa5 update
+on:
+  push:
+    branches: [build/unkernel-3b71fa5]
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify and package upstream assets
+        shell: bash
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/result" a33b0695bb8b28b8cc823061e3098f61b0273778
+          cd "$RUNNER_TEMP/result"
+          release=https://github.com/pithings/unkernel/releases/download/v0.2.0-261127-3b71fa5
+          curl -fsSL --retry 3 "$release/unkernel.tgz" -o "$RUNNER_TEMP/unkernel.tgz"
+          curl -fsSL --retry 3 "$release/alpine.erofs" -o alpine.erofs
+          echo "eaab8bab3bd359b0e77865e187f2fa7b89ebc71d831f766f69886ec8f17bef42  $RUNNER_TEMP/unkernel.tgz" | sha256sum -c
+          echo "2b4d5ce3a4eaec57d772bce26d15647b1fd9fd48d52eeb2563b3a1bd66735115  alpine.erofs" | sha256sum -c
+          git rm -r sdk
+          mkdir sdk-v0261127
+          tar -xzf "$RUNNER_TEMP/unkernel.tgz" -C sdk-v0261127 --strip-components=2 package/dist
+          sed -i -e "s|\./sdk/web.mjs|./sdk-v0261127/web.mjs|" -e "s|\./alpine.erofs'|./alpine.erofs?v=3b71fa5'|" boot.js
+          sed -i 's/boot.js?v=15/boot.js?v=16/' index.html
+          sed -i -e 's/v0.2.0-261126-fd204d3/v0.2.0-261127-3b71fa5/g' -e 's/fd204d3/3b71fa5/g' -e 's|sdk/|sdk-v0261127/|g' README.md README-ja.md
+          git config user.name 'Takeshi Ueno'
+          git config user.email 'utaani@ueno.org'
+          git var GIT_AUTHOR_IDENT
+          git var GIT_COMMITTER_IDENT
+          git add -- sdk-v0261127 alpine.erofs boot.js index.html README.md README-ja.md
+          git diff --cached --check
+          git commit -m 'Update the browser demo to unkernel 3b71fa5'
+          git log -1 --format='%h %an <%ae> %cn <%ce>'
+          git push origin HEAD:refs/heads/build/unkernel-3b71fa5-result
