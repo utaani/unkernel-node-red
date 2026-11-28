@@ -2,6 +2,10 @@
 
 Changes to the public browser demo, grouped by commit date.
 
+## 2026-11-29
+
+- Updated the Alpine browser demo to unkernel `v0.2.0-261127-3b71fa5`. ([8b33c3a](https://github.com/utaani/unkernel-node-red/commit/8b33c3a686bb101fe2e6f26868f01b327ccd7280))
+
 ## 2026-11-28
 
 - Added a browser confirmation before leaving a running guest and a header indicator for the Wisp relay configuration. ([bbb1052](https://github.com/utaani/unkernel-node-red/commit/bbb1052dbfe3902dc0b420a7f9536acac3082686))
