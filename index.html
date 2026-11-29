@@ -5,12 +5,14 @@
 <title>Node-RED on unkernel</title>
 <link rel="stylesheet" href="./terminal/xterm.css">
 <style>
-body { margin: 0; font: 16px system-ui; color: #202124; background: #fafafa }
-header { min-height: 49px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 18px; border-bottom: 1px solid #ccc }
-#session-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px }
-#wisp-status { font-size: 0.85rem; color: #5f6368 }
-#editor-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px }
-iframe { display: block; width: 100%; height: calc(100dvh - 50px); border: 0 }
+body { display: flex; flex-direction: column; height: 100dvh; margin: 0; font: 16px system-ui; color: #202124; background: #fafafa }
+header { flex: none; overflow-x: auto; white-space: nowrap; min-height: 49px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 18px; border-bottom: 1px solid #ccc }
+#session-info { display: flex; flex: none; align-items: baseline; gap: 10px }
+#status:empty { display: none }
+#versions, #wisp-status { font-size: 0.85rem; color: #5f6368 }
+#guest-drop { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; border: 1px dashed #666; border-radius: 4px; padding: 4px 8px; font-size: .85rem }
+#editor-actions { display: flex; flex: none; gap: 8px }
+iframe { display: block; width: 100%; flex: 1; min-height: 0; border: 0 }
 #terminal-dialog { box-sizing: border-box; width: min(900px, 94vw); height: min(520px, 86dvh); padding: 0; border: 1px solid #666; color: #fff; background: #151515 }
 #terminal-dialog::backdrop { background: #0006 }
 #terminal-dialog[open] { display: flex; flex-direction: column }
@@ -20,7 +22,9 @@ iframe { display: block; width: 100%; height: calc(100dvh - 50px); border: 0 }
 <header>
   <div id="session-info">
     <span id="status" role="status">Starting Node-RED…</span>
+    <span id="versions"></span>
     <span id="wisp-status" role="status"></span>
+    <span id="guest-drop" role="status" hidden></span>
   </div>
   <div id="editor-actions">
     <button id="backup" type="button" disabled>Backup</button>
@@ -49,5 +53,5 @@ if (/^ja(?:-|$)/i.test(navigator.language)) {
   document.querySelector('#close-terminal').textContent = '閉じる';
 }
 </script>
-<script type="module" src="./boot.js?v=17"></script>
+<script type="module" src="./boot.js?v=21"></script>
 </html>

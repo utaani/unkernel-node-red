@@ -1,5 +1,10 @@
 import { createKernel } from './sdk-v0261128/web.mjs';
+import { enableFileDrop } from './file-drop.js?v=2';
 import { enableTerminal } from './terminal/session.js';
+
+const versions = document.querySelector('#versions');
+const unkernelVersion = 'v0.2.0-261128-df6d726';
+versions.textContent = 'unkernel ' + unkernelVersion;
 
 const status = document.querySelector('#status');
 const japanese = /^ja(?:-|$)/i.test(navigator.language);
@@ -92,10 +97,17 @@ async function boot(backupFile) {
   status.textContent = localize('Alpine と Node-RED を起動しています…', 'Starting Alpine and Node-RED…');
   const decoder = new TextDecoder();
   let output = '';
+  let nodeRedVersion;
   vm = await createKernel({
     distro, disks: [disk], memoryMiB: 768, worker: true, shared: false, cpus: 1, net,
     onOutput(bytes) {
       output = (output + decoder.decode(bytes, { stream: true })).slice(-4000);
+      if (!nodeRedVersion) {
+        nodeRedVersion = output.match(/Node-RED version:\s+v?([^\s]+)[\r\n]/)?.[1];
+        if (nodeRedVersion) {
+          versions.textContent = 'unkernel ' + unkernelVersion + ' · Node-RED ' + nodeRedVersion;
+        }
+      }
     },
   });
   globalThis.demoBootLog = () => output;
@@ -120,9 +132,10 @@ async function boot(backupFile) {
   editor.title = localize('Node-RED エディター', 'Node-RED editor');
   const editorUrl = './editor/' + instance + '/';
   editor.src = editorUrl;
-  status.textContent = 'Node-RED';
+  status.textContent = '';
   document.body.append(editor);
   enableTerminal(vm, localize);
+  enableFileDrop(vm, localize);
   window.addEventListener('beforeunload', confirmPageExit);
   backupButton.disabled = false;
   backupButton.addEventListener('click', async () => {
@@ -160,7 +173,7 @@ async function boot(backupFile) {
       }
     } catch (error) {
       status.textContent = choosingFile && error.name === 'AbortError'
-        ? 'Node-RED'
+        ? ''
         : localize('バックアップに失敗しました。', 'Backup failed. ') + error.message;
     } finally {
       backupButton.disabled = false;
@@ -181,7 +194,7 @@ async function boot(backupFile) {
       const registration = await navigator.serviceWorker.ready;
       await registerEditorSession(registration);
       editor.src = editorUrl;
-      status.textContent = 'Node-RED';
+      status.textContent = '';
     } catch (error) {
       status.textContent = localize('エディターを再読み込みできませんでした。', 'Could not reload the editor. ') + error.message;
       console.error(error);
