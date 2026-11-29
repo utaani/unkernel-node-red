@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import * as nodeModule from "node:module";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
@@ -72,11 +73,10 @@ one (custom section unkernel.datadisk), else vendor/build/disk/kwdata.kwsparse.g
 (kernel/build.sh datadisk). An existing FILE is used in place, like --disk
 (--snapshot applies too).
 
-Networking (a user-mode NAT over host sockets) is on by default: --no-net
-disables it, --net-mtu N sets the MTU handed out by DHCP. The guest is
-10.0.2.15, gateway 10.0.2.2 (= host 127.0.0.1), DNS 10.0.2.3. --net-wisp URL
-sends the guest's TCP through a Wisp server instead (handshake with
-Origin: http://localhost, which wss://wisp.pi0.io:6680/ requires).
+Networking (a user-mode NAT of TCP and UDP over host sockets) is on by
+default: --no-net disables it, --net-mtu N sets the MTU handed out by DHCP.
+The guest is 10.0.2.15, gateway 10.0.2.2 (= host 127.0.0.1), DNS 10.0.2.3.
+--net-wisp URL sends the guest's TCP and UDP through a Wisp server instead.
 
 kwemu's JIT tier (hot guest code compiled to WebAssembly) is offered by default;
 --no-jit runs the interpreter only (a kernel built without the JIT never
@@ -108,7 +108,9 @@ everything else is messages either way.
 N CPUs, each another instance of the kernel in its own thread on a shared
 memory, each with its own JIT; it implies --worker, and --stats prints the
 JIT counters per CPU. A UP kernel runs on one CPU (a log line says so). An SMP kernel has every device
-(their host side and their I/O stay with CPU 0) and snapshots.
+(their host side and their I/O stay with CPU 0) and snapshots. More CPUs than
+the host has threads (os.availableParallelism()) boot with a warning: the CPUs
+take turns, and waits for another CPU (IPIs, TLB shootdowns) get slow.
 
 --display gives the guest a display: /dev/fb0 (kwfb, 32 bpp XRGB8888), whose
 memory exists while a program has it open; 640x480, or --display=WxH (the
@@ -255,6 +257,8 @@ if (!Number.isInteger(smpCpus) || smpCpus < 1 || smpCpus > 32) {
 	process.stderr.write("[host] --cpus N: 1 to 32 CPUs\n");
 	process.exit(1);
 }
+const hostThreads = availableParallelism();
+if (smpCpus > hostThreads) process.stderr.write(`[host] warning: ${smpCpus} CPUs on ${hostThreads} host CPU thread${hostThreads === 1 ? "" : "s"} (os.availableParallelism()): the CPUs take turns, and waits for another CPU (IPIs, TLB shootdowns) get slow\n`);
 const worker = !!workerArg || smpCpus > 1;
 const workerTransport = workerArg?.slice(9);
 if (workerTransport && workerTransport !== "shared" && workerTransport !== "messages") {

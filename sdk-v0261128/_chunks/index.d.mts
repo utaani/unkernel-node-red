@@ -1445,7 +1445,7 @@ export interface FsFile {
  * A file system by path: every path absolute and normalised ("/" the
  * root, no "." or ".." parts, names never contain "/"). getattr, readdir
  * and open are required. A missing change method answers EROFS (symlink
- * EOPNOTSUPP); hard links are not supported (EPERM). Handlers may be async
+ * EOPNOTSUPP, link EPERM). Handlers may be async
  * and throw an FsError, or any Error with an errno `code` as Node's fs
  * errors have, to answer with that errno; anything else is EIO and logged.
  */
@@ -1463,6 +1463,11 @@ export interface Fs {
   remove?(path: string, dir: boolean): MaybePromise<void>;
   /** Replaces `to` if it exists (an empty directory, or a non-directory over a non-directory). */
   rename?(from: string, to: string): MaybePromise<void>;
+  /**
+   * Make `path` a new name (a hard link) for the regular file at `target`; EEXIST if `path` exists.
+   * The server checks `target`'s type as the guest walked it, which may have changed since: check it again.
+   */
+  link?(target: string, path: string): MaybePromise<void>;
   /** Change a path that is not open (chmod, utimes, truncate by name). */
   setattr?(path: string, attr: FsSetAttr): MaybePromise<void>;
   statfs?(): MaybePromise<FsStatFs>;
@@ -1483,6 +1488,8 @@ interface P9FidSnapshot {
   };
   /** The guest unlinked or replaced it while open: ESTALE after a restore. */
   orphan?: true;
+  /** The guest removed or replaced its path or a directory above it: its path operations answer ESTALE. */
+  gone?: true;
   /** A directory listing being read (readdir past offset 0). */
   dir?: Array<{
     name: string;
@@ -1673,9 +1680,10 @@ interface VsockSnapshot {
   guestCid: number;
   rxMax: number;
   /**
-   * Host file systems (inline mode): each mount's 9p session and the
-   * vsock connection it runs on, which a restore takes over; the kernel
-   * keeps exactly these connections and resets every other.
+   * Host file systems (inline, or in worker mode with commit): each
+   * mount's 9p session and the vsock connection it runs on, which a
+   * restore takes over; the kernel keeps exactly these connections and
+   * resets every other.
    */
   mounts?: MountsSnapshot;
 }
@@ -4907,12 +4915,37 @@ export interface NetConnection {
   /** Bytes written but not yet sent. */
   readonly buffered: number;
 }
+/** Events a backend reports for one UDP flow. */
+interface NetDatagramEvents {
+  /** One datagram from the flow's remote address and port. */
+  onMessage(data: Uint8Array): void;
+  /**
+   * Called once, last (possibly during udp()); the flow is gone. An error
+   * whose `code` is "ECONNREFUSED" (the remote port is closed) reaches the
+   * guest as ICMP port unreachable.
+   */
+  onClose(error: Error | null): void;
+}
+/** The host side of one UDP flow: datagrams to and from one remote address and port. */
+interface NetDatagramSocket {
+  /** Send one datagram; `data` stays valid (the backend may keep it). */
+  send(data: Uint8Array): void;
+  /** Drop the flow; no events follow. */
+  close(): void;
+}
 /**
- * Transport for the guest's TCP connections and DNS lookups.
+ * Transport for the guest's TCP connections, UDP flows and DNS lookups.
  *
  *   connect({ host, port }, events) -> NetConnection
+ *   udp({ host, port }, events) (optional) -> NetDatagramSocket; without
+ *     it, UDP other than DHCP and DNS gets ICMP port unreachable
  *   lookup(name) -> IPv4 dotted quads; reject with { code: "ENOTFOUND" }
  *     for NXDOMAIN, anything else becomes SERVFAIL
+ *   ping(host, timeoutMs) (optional) -> true if the IPv4 dotted quad
+ *     answered one ICMP echo within timeoutMs; false or a rejection is no
+ *     answer. A hook for other backends: directBackend() and wispBackend()
+ *     have none, and without it the guest's echo requests to hosts beyond
+ *     the gateway get ICMP "administratively prohibited"
  *   close() (optional) drops every connection and the transport
  */
 export interface NetBackend {
@@ -4920,13 +4953,18 @@ export interface NetBackend {
     host: string;
     port: number;
   }, ev: NetConnectionEvents): NetConnection;
+  udp?(addr: {
+    host: string;
+    port: number;
+  }, ev: NetDatagramEvents): NetDatagramSocket;
   lookup(name: string): Promise<string[]>;
+  ping?(host: string, timeoutMs: number): Promise<boolean>;
   close?(): void;
 }
 export interface NetStackOptions {
   backend: NetBackend;
   log?: (msg: string) => void;
-  /** TCP to the gateway (10.0.2.2) goes to 127.0.0.1. Default false. */
+  /** TCP and UDP to the gateway (10.0.2.2) go to 127.0.0.1. Default false. */
   hostLoopback?: boolean;
   /** MTU advertised by DHCP (option 26). */
   mtu?: number;
@@ -4937,6 +4975,8 @@ export interface NetStats {
   rx: number;
   tx: number;
   tcpOpened: number;
+  /** UDP flows opened (DHCP and DNS are not flows). */
+  udpOpened: number;
   dns: number;
 }
 export declare const ip4: (s: string) => number;
@@ -5014,10 +5054,22 @@ declare class TcpConn implements TcpEndpoint {
   /** A segment from the guest for this connection. */
   input(seg: Segment, payload: Uint8Array): void;
 }
+/** One UDP flow: a guest port and a remote address and port. */
+interface UdpFlow {
+  key: string;
+  gport: number;
+  ip: number;
+  port: number;
+  sock: NetDatagramSocket | undefined;
+  /** The IP header and first 8 bytes of the last datagram (ICMP errors quote it). */
+  quote: Uint8Array;
+  lastActive: number;
+  closed: boolean;
+}
 /**
  * The host end of the guest's network: pass it as the kernel's `net`
- * (kwnet) device. Terminates the guest's frames and bridges TCP and DNS to
- * `opts.backend`.
+ * (kwnet) device. Terminates the guest's frames and bridges TCP, UDP and
+ * DNS to `opts.backend`.
  */
 export declare class NetStack implements NetDevice {
   backend: NetBackend;
@@ -5034,6 +5086,13 @@ export declare class NetStack implements NetDevice {
   dns: number;
   guest: number;
   tcp: Map<string, TcpConn>;
+  /** UDP flows, least recently used first. */
+  udp: Map<string, UdpFlow>;
+  udpSweep: ReturnType<typeof setInterval> | null;
+  /** The last UDP error logged; the same one again is not (each datagram may open a flow that fails). */
+  udpError: string | null;
+  /** Echo requests waiting for backend.ping. */
+  pings: number;
   ipId: number;
   /** Where frames for the guest go (set by attach()). */
   output: (frame: Uint8Array) => void;
@@ -5043,7 +5102,7 @@ export declare class NetStack implements NetDevice {
   attach(kernel: Kernel): void;
   /** Frame from the guest. */
   send(frame: Uint8Array): void;
-  /** Reset every TCP connection (the backend stays usable). */
+  /** Reset every TCP connection and drop every UDP flow (the backend stays usable). */
   close(): void;
   emit(frame: Uint8Array): void;
   backendHost(ip: number): string | null;
@@ -5056,8 +5115,18 @@ export declare class NetStack implements NetDevice {
   sendUdp(src: number, sport: number, dst: number, dport: number, payload: Uint8Array, dstMac?: Uint8Array): void;
   sendTcp(c: TcpEndpoint, flags: number, seq: number, payloadLen: number, opts: Uint8Array | null, wnd: number): void;
   icmpInput(f: Uint8Array, _dv: DataView, src: number, dst: number, l4: number, end: number): void;
-  icmpUnreachable(f: Uint8Array, l4: number, src: number, dst: number, code: number): void;
+  /** Echo reply from `src` to `dst` carrying the request's id, sequence and data. */
+  echoReply(msg: Uint8Array, src: number, dst: number): void;
+  /** Destination unreachable for a packet from `src` to `dst`; `quote` is its IP header and first 8 bytes. */
+  icmpUnreachable(quote: Uint8Array, src: number, dst: number, code: number): void;
   udpInput(f: Uint8Array, dv: DataView, src: number, dst: number, l4: number, end: number): void;
+  /** A datagram from guest port `sport` to `dst`:`dport`, through its flow (opened if new). */
+  udpForward(quote: Uint8Array, sport: number, dst: number, dport: number, host: string, payload: Uint8Array): void;
+  udpOpen(gport: number, ip: number, port: number, host: string, quote: Uint8Array): UdpFlow | undefined;
+  /** A datagram either way: the flow moves to the end of the map, which stays in least recently used order. */
+  udpTouch(fl: UdpFlow): void;
+  udpExpire(): void;
+  udpClose(fl: UdpFlow): void;
   dhcp(p: Uint8Array): void;
   bytes4(n: number): number[];
   dnsQuery(q: Uint8Array, src: number, sport: number, dst: number): Promise<void>;
@@ -5121,7 +5190,7 @@ export interface NetSpec extends SpecCommon {
     /** Plain HTTP to these host names is answered with fetch() from these base URLs (net-fetch.ts fetchRoutes()). */
     routes?: Record<string, string>;
   };
-  /** TCP to the gateway (10.0.2.2) goes to the host's 127.0.0.1 (direct only). */
+  /** TCP and UDP to the gateway (10.0.2.2) go to the host's 127.0.0.1 (direct only). */
   hostLoopback?: boolean;
   mtu?: number;
   mac?: string;
@@ -5327,6 +5396,11 @@ interface WorkerBootSpec {
    * the spec and checks them against it, as inline.
    */
   restore?: KernelSnapshot;
+  /**
+   * The vsock connections (`guestPort:hostPort`) the restored kernel keeps:
+   * those of the host file systems the owner serves again (MountTable.restore()).
+   */
+  vsockKeep?: string[];
   /** Sample guest pcs (CreateKernelOptions.profile); the worker starts the sampler thread itself. */
   profile?: ProfileOptions;
 }
@@ -5657,12 +5731,14 @@ type FromWorker =
 /**
  * A "snapshot" with `commit` at the kernel's consistent point, its disks
  * durable: the snapshot (memory transferred) for the owner to commit; the
- * kernel waits for "snapshot-commit".
+ * kernel waits for "snapshot-commit". `vsockIn`: the vsock packets the
+ * worker had delivered to the kernel by then, of those the owner sent.
  */
 {
   t: "snapshot-held";
   id: number;
   snapshot: KernelSnapshot;
+  vsockIn: number;
 } |
 /**
  * The answer to "snapshot": the snapshot (its memory transferred; none
@@ -5850,6 +5926,12 @@ export declare class WorkerKernel implements KernelHandle {
   get mounts(): ReadonlyMap<string, Mount>;
   /** @internal createKernel's `mounts`, once the kernel runs. */
   startMounts(list: ReturnType<typeof parseMounts>): void;
+  /**
+   * @internal createKernel({ worker, restore, mounts }), before the worker
+   * boots: serve the snapshot's mounts again here (their 9p servers run on
+   * this thread). Returns the connections the restored kernel keeps.
+   */
+  restoreMounts(snap: KernelSnapshot, list: ReturnType<typeof parseMounts>): Promise<string[]>;
   /** Host commands, as inline (commands.ts): the handlers run on this thread. */
   addCommand(name: string, handler: HostCommand, opts?: {
     timeout?: number;
@@ -5904,7 +5986,9 @@ export declare class WorkerKernel implements KernelHandle {
    * Save the machine, as KernelInstance.snapshot(): the worker takes the
    * snapshot and transfers it here (its memory is not copied again).
    * Resume it with createKernel({ restore }), in worker mode or inline.
-   * Rejects while host file systems are mounted, as inline.
+   * Host file systems are kept only with `commit`, while the kernel waits
+   * at its consistent point (#commitHeld()); otherwise it rejects while
+   * they are mounted.
    */
   snapshot(opts?: SnapshotOptions): Promise<KernelSnapshot>;
   /**
@@ -5981,7 +6065,8 @@ export interface CreateKernelOptions {
    * TCP connections do not survive: the guest's ends are reset, except
    * detachable terminal sessions (spawn() with `detachable`), which the
    * guest keeps detached for attach() (the snapshot's `ttys`). Host file
-   * systems do (inline only): `mounts` must give one for each mount path
+   * systems do, inline and in worker mode (a worker's own snapshot keeps
+   * them only with commit): `mounts` must give one for each mount path
    * in the snapshot, read-only as it was, and the guest's open files on
    * it are opened again by path (a file gone meanwhile answers ESTALE);
    * nothing of their files is in the snapshot. Other `mounts` are
@@ -6223,6 +6308,8 @@ export interface VsockOption {
   raw?: {
     onPacket: (pkt: Uint8Array) => void;
     onInit?: (guestCid: number, rxMax: number) => void;
+    /** @internal Worker mode: the connections (`guestPort:hostPort`) a restored kernel keeps, its owner's host file systems'. */
+    keep?: readonly string[];
   };
 }
 /**
@@ -6643,31 +6730,33 @@ export declare class KernelInstance implements KernelHandle {
   /** frame(), as a promise (the same call as WorkerKernel.readFrame(), which needs a round trip). */
   readFrame(out?: Uint8ClampedArray): Promise<DisplayFrame | null>;
 }
-/**
- * The default Wisp server: the project's own. Public alternatives (run by
- * third parties, who see the host names and ports the guest connects to and
- * plain-HTTP content; the guest's TLS is end to end): wss://anura.pro/,
- * wss://wisp.mercurywork.shop/. A ws:// server is blocked as mixed content
- * on an https page.
- */
-export declare const DEFAULT_WISP_SERVERS: readonly string[];
 export interface WispBackendOptions {
   log?: (msg: string) => void;
   /**
    * Extra handshake headers, e.g. `{ Origin: "http://localhost" }`. Only
    * runtimes whose WebSocket takes `{ headers }` (Node, Deno, Bun) send
    * them; in browsers, which set Origin themselves, the option is ignored.
-   * The Node entry's wispBackend() defaults to NODE_WISP_HEADERS.
    */
   headers?: Record<string, string>;
+  /**
+   * Resolve names yourself (e.g. over DNS-over-HTTPS), with the contract of
+   * NetBackend.lookup, instead of getting fake addresses: the guest sees
+   * real addresses and unknown names, and connect() sends the address to
+   * the server.
+   */
+  lookup?: (name: string) => Promise<string[]>;
 }
 /** A Wisp backend; close() drops the WebSocket (and with it every stream). */
 export interface WispBackend extends NetBackend {
+  udp: NonNullable<NetBackend["udp"]>;
   close(): void;
 }
 /**
  * @param url  Wisp endpoint(s), e.g. "wss://wisp.example/" (trailing slash
- *   per the spec). Several are raced; the fastest handshake wins.
+ *   per the spec). Several are raced; the fastest handshake wins. The server
+ *   sees the host names and ports the guest connects to, and plain-HTTP
+ *   content (the guest's TLS is end to end). A ws:// server is blocked as
+ *   mixed content on an https page.
  */
 export declare function wispBackend(url: string | readonly string[], opts?: WispBackendOptions): WispBackend;
 /** A base URL (prefix rewrite) or a handler. */
