@@ -1,0 +1,37 @@
+name: Assemble the unkernel df6d726 update
+on:
+  push:
+    branches: [build/unkernel-df6d726]
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify and package upstream assets
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/result" 1c1c6e048ec5bdcf7f8a7e60d44963c9e0782ce9
+          cd "$RUNNER_TEMP/result"
+          release=https://github.com/pithings/unkernel/releases/download/v0.2.0-261128-df6d726
+          curl -fsSL --retry 3 "$release/unkernel.tgz" -o "$RUNNER_TEMP/unkernel.tgz"
+          curl -fsSL --retry 3 "$release/alpine.erofs" -o alpine.erofs
+          echo "0ebeec77c56961336cf2714de33e24566aaf940d55ea3b19fa4b08f642c16dfd  $RUNNER_TEMP/unkernel.tgz" | sha256sum -c
+          echo "9d6c94d4bede21d514c1648d82a148b9033445de5e9cf2016ac1ba272b8ce961  alpine.erofs" | sha256sum -c
+          git rm -r sdk-v0261127
+          mkdir sdk-v0261128
+          tar -xzf "$RUNNER_TEMP/unkernel.tgz" -C sdk-v0261128 --strip-components=2 package/dist
+          sed -i 's/sdk-v0261127/sdk-v0261128/g; s/alpine.erofs?v=3b71fa5/alpine.erofs?v=df6d726/' boot.js
+          sed -i 's/boot.js?v=16/boot.js?v=17/' index.html
+          sed -i 's/v0.2.0-261127-3b71fa5/v0.2.0-261128-df6d726/g; s/3b71fa5/df6d726/g; s/sdk-v0261127/sdk-v0261128/g' README.md README-ja.md
+          git config user.name 'Takeshi Ueno'
+          git config user.email 'utaani@ueno.org'
+          git var GIT_AUTHOR_IDENT
+          git var GIT_COMMITTER_IDENT
+          git add -- sdk-v0261128 alpine.erofs boot.js index.html README.md README-ja.md
+          git diff --cached --check
+          git commit -m 'Update the Alpine demo to unkernel df6d726'
+          git log -1 --format='%h %an <%ae> %cn <%ce>'
+          git push origin HEAD:refs/heads/build/unkernel-df6d726-result
