@@ -4,6 +4,7 @@ Changes to the public browser demo, grouped by commit date.
 
 ## 2026-11-29
 
+- Updated the Alpine browser demo to unkernel `v0.2.0-261128-df6d726`. ([f981ddd](https://github.com/utaani/unkernel-node-red/commit/f981ddd26f78f478a91f95e4391a2add5af622f0))
 - Licensed demo code under MIT and documented GPL-covered bundled components in both READMEs. ([2e4b57b](https://github.com/utaani/unkernel-node-red/commit/2e4b57ba85fe459af9e7631d0e66eadd5c9400be))
 - Updated the Alpine browser demo to unkernel `v0.2.0-261127-3b71fa5`. ([8b33c3a](https://github.com/utaani/unkernel-node-red/commit/8b33c3a686bb101fe2e6f26868f01b327ccd7280))
 
