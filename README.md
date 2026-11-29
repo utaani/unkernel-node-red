@@ -18,7 +18,7 @@ Your changes are saved in the session running in that tab. Reloading the entire 
 
 ## How it works
 
-- The demo starts unkernel `v0.2.0-261128-df6d726` in a Web Worker and mounts `alpine.erofs` as the Alpine root filesystem. It loads Node-RED 5.0.10 and Node.js 24.22.3 from a compressed ext4 image.
+- The demo starts [unkernel `v0.2.0-261128-df6d726`](https://github.com/pithings/unkernel/releases/tag/v0.2.0-261128-df6d726) in a Web Worker and mounts `alpine.erofs` as the Alpine root filesystem. It loads Node-RED 5.0.10 and Node.js 24.22.3 from a compressed ext4 image.
 - The parent page keeps the guest's Web Worker running and opens the Node-RED editor in an iframe with its own URL. The editor loads JavaScript, CSS, and the flow API relative to that URL.
 - The service worker forwards HTTP requests under `editor/<session-id>/` to the tab that started the guest. The parent page then uses unkernel's `vm.fetch()` to send them to Node-RED in the guest. The editor receives live notifications from the guest's WebSocket through HTTP polling.
 - **Reload editor** reloads the iframe. The guest keeps running, so deployed flows and installed nodes remain available. Deploy or export any pending edits first.
@@ -29,6 +29,8 @@ Your changes are saved in the session running in that tab. Reloading the entire 
 The parent page runs the unkernel guest OS and displays the Node-RED flow editor in an iframe. The buttons above the editor let you work with the guest from the same browser tab.
 
 <img alt="Parent window with controls above the Node-RED editor" src="parent-windows-en.png?raw=true" />
+
+The toolbar also shows the unkernel and Node-RED versions.
 
 ### Terminal
 
@@ -47,6 +49,12 @@ After installing [FlowFuse Dashboard](https://dashboard.flowfuse.com/) and deplo
 Click **Backup** to save the guest's `/data/user` directory to your computer as a `tar.gz` archive. This saves your deployed flows and installed custom nodes. Creating the archive can take a while. Wait for the **Backup saved** message or, in browsers that download the file directly, for the download to finish.
 
 To continue from a backup, click **Restore** and select the archive you saved. The guest starts again in the same tab with the restored files. Startup may take a little while.
+
+### Upload files to the guest
+
+Once Node-RED starts, drag files from your computer onto **Drop files** in the toolbar above the editor. Each file can be up to 16 MiB. The demo saves each file under `~/Downloads/drop.YYYYMMDDhhmmss/` in the guest, using UTC for the timestamp and adding a suffix if the folder name is already in use.
+
+Hover over the save message to see the full path. You can use that absolute path in a Node-RED **File in** node. Dropped files are stored outside `/data/user` and are excluded from Node-RED backups.
 
 ## Connect the guest to the internet through a Wisp relay
 
