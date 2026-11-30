@@ -4,6 +4,7 @@ Changes to the public browser demo, grouped by commit date.
 
 ## 2026-11-30
 
+- Documented the Tailscale button, device registration, and Exit Node npm checks in both READMEs. ([ecf860a](https://github.com/utaani/unkernel-node-red/commit/ecf860ae80c3fb7762b8e8de5e795675a182f724))
 - Updated the English and Japanese parent-window screenshots to show the Tailscale button. ([d902003](https://github.com/utaani/unkernel-node-red/commit/d902003001f587f70b100bb12bc7a910fdf099f9))
 - Added Tailscale sign-in with per-device browser profiles, Exit Node selection and npm connectivity checks, plus a sample HTTP In flow for testing between tailnet peers. ([3cb70ff](https://github.com/utaani/unkernel-node-red/commit/3cb70ff8ae7db1c1995e4a4bb28d2210dcf53578))
 - Refreshed the English and Japanese parent-window screenshots for the current toolbar. ([ae962a9](https://github.com/utaani/unkernel-node-red/commit/ae962a9c7bcba59b1c9ed9f6bb31b372d409f420))
