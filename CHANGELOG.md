@@ -4,6 +4,7 @@ Changes to the public browser demo, grouped by commit date.
 
 ## 2026-11-30
 
+- Refreshed the English and Japanese parent-window screenshots for the current toolbar. ([ae962a9](https://github.com/utaani/unkernel-node-red/commit/ae962a9c7bcba59b1c9ed9f6bb31b372d409f420))
 - Updated the Alpine browser demo to unkernel `v0.3.0-261129-61519ce`. ([6bc3a03](https://github.com/utaani/unkernel-node-red/commit/6bc3a03d3ef981638adec84997437ac2fa624e72))
 
 ## 2026-11-29
