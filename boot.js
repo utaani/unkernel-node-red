@@ -1,9 +1,9 @@
-import { createKernel } from './sdk-v0261128/web.mjs';
+import { createKernel } from './sdk-v0261129/web.mjs';
 import { enableFileDrop } from './file-drop.js?v=2';
 import { enableTerminal } from './terminal/session.js';
 
 const versions = document.querySelector('#versions');
-const unkernelVersion = 'v0.2.0-261128-df6d726';
+const unkernelVersion = 'v0.3.0-261129-61519ce';
 versions.textContent = 'unkernel ' + unkernelVersion;
 
 const status = document.querySelector('#status');
@@ -89,7 +89,7 @@ async function boot(backupFile) {
       template: new Uint8Array(await image.arrayBuffer()) };
   }
   const [alpine, disk] = await Promise.all([
-    fetch('./alpine.erofs?v=df6d726'),
+    fetch('./alpine.erofs?v=61519ce'),
     loadDisk('./node-red.kwsparse.gz?v=3', 'node-red-aarch64-data'),
   ]);
   if (!alpine.ok) throw new Error(localize('Alpine を取得できませんでした。', 'Could not download Alpine.') + ' HTTP ' + alpine.status);
