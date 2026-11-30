@@ -50,6 +50,16 @@ Click **Backup** to save the guest's `/data/user` directory to your computer as 
 
 To continue from a backup, click **Restore** and select the archive you saved. The guest starts again in the same tab with the restored files. Startup may take a little while.
 
+### Tailscale
+
+Click **Tailscale** in the parent window to connect the browser guest to your tailnet. Enter a device name and click **Connect and restart**. The first time you connect, sign in using the link in the settings dialog. Once connected, the dialog shows the guest's IP addresses and DNS name.
+
+The browser saves the device registration. To reuse it, choose the same device name in the same browser profile. Use a different device name for each tab you want to connect at the same time.
+
+Traffic within the tailnet works without a Wisp relay. Select an available exit node to route the guest's internet traffic through it. Changing the exit node takes effect without a restart. Click **Check npm via Exit Node** to verify access to the npm registry for installing nodes from the palette.
+
+Before clicking **Connect and restart** or **Disconnect and restart**, back up any flows and installed nodes you want to keep.
+
 ### Upload files to the guest
 
 Once Node-RED starts, drag files from your computer onto **Drop files** in the toolbar above the editor. Each file can be up to 16 MiB. The demo saves each file under `~/Downloads/drop.YYYYMMDDhhmmss/` in the guest, using UTC for the timestamp and adding a suffix if the folder name is already in use.
