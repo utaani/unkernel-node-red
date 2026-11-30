@@ -1,0 +1,54 @@
+[
+  {
+    "id": "ae01000000000000",
+    "type": "tab",
+    "label": "Tailnet HTTP In test"
+  },
+  {
+    "id": "ae01000000000001",
+    "type": "http in",
+    "z": "ae01000000000000",
+    "name": "Tailnet test",
+    "url": "/tailnet-test",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 150,
+    "y": 100,
+    "wires": [
+      [
+        "ae01000000000002"
+      ]
+    ]
+  },
+  {
+    "id": "ae01000000000002",
+    "type": "template",
+    "z": "ae01000000000000",
+    "name": "Fixed response",
+    "field": "payload",
+    "fieldType": "msg",
+    "format": "handlebars",
+    "syntax": "plain",
+    "template": "Node-RED tailnet test OK",
+    "output": "str",
+    "x": 350,
+    "y": 100,
+    "wires": [
+      [
+        "ae01000000000003"
+      ]
+    ]
+  },
+  {
+    "id": "ae01000000000003",
+    "type": "http response",
+    "z": "ae01000000000000",
+    "name": "",
+    "statusCode": "",
+    "headers": {},
+    "x": 560,
+    "y": 100,
+    "wires": []
+  }
+]

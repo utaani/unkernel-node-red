@@ -1,5 +1,6 @@
 import { createKernel } from './sdk-v0261129/web.mjs';
 import { enableFileDrop } from './file-drop.js?v=2';
+import { prepareTailnetGuest, setupTailnet } from './tailnet.js?v=11';
 import { enableTerminal } from './terminal/session.js';
 
 const versions = document.querySelector('#versions');
@@ -12,6 +13,12 @@ document.documentElement.lang = japanese ? 'ja' : 'en';
 const localize = (ja, en) => japanese ? ja : en;
 const instance = crypto.randomUUID();
 let vm;
+const tailnet = setupTailnet(localize, () => {
+  if (vm && !confirm(localize('再起動すると現在の作業が失われます。再起動しますか？',
+    'Restarting discards this guest’s current work. Restart?'))) return false;
+  window.removeEventListener('beforeunload', confirmPageExit);
+  return true;
+});
 
 function confirmPageExit(event) {
   event.preventDefault();
@@ -77,9 +84,15 @@ async function boot(backupFile) {
     }
     net = { kind: 'net', backend: { kind: 'wisp', servers: endpoint.href } };
   }
-  wispStatus.textContent = net
+  const wispEnabled = Boolean(net);
+  wispStatus.textContent = wispEnabled
     ? localize('Wisp リレー: 設定済み', 'Wisp relay: configured')
     : localize('Wisp リレー: 未設定', 'Wisp relay: not configured');
+  const { tailscale, onTailscale } = await tailnet.options(wispEnabled);
+  if (tailscale) {
+    net ??= { kind: 'net', backend: { kind: 'wisp', servers: [] } };
+    net.tailscale = tailscale;
+  }
   const registration = await navigator.serviceWorker.register('./sw.js');
   await navigator.serviceWorker.ready;
   async function loadDisk(file, name) {
@@ -99,7 +112,7 @@ async function boot(backupFile) {
   let output = '';
   let nodeRedVersion;
   vm = await createKernel({
-    distro, disks: [disk], memoryMiB: 768, worker: true, shared: false, cpus: 1, net,
+    distro, disks: [disk], memoryMiB: 768, worker: true, shared: false, cpus: 1, net, onTailscale,
     onOutput(bytes) {
       output = (output + decoder.decode(bytes, { stream: true })).slice(-4000);
       if (!nodeRedVersion) {
@@ -110,6 +123,7 @@ async function boot(backupFile) {
       }
     },
   });
+  tailnet.attach(vm);
   globalThis.demoBootLog = () => output;
   if (backupFile) await restoreUserData(backupFile);
   const ready = new Promise((resolve, reject) => {
@@ -125,8 +139,14 @@ async function boot(backupFile) {
       reject(new Error(result.kind + ' ' + output.slice(-700)));
     });
   });
-  vm.write(net ? 'npm_config_offline=false npm_config_maxsockets=4 sh /data/start-guest\n' : 'sh /data/start-guest\n');
+  if (tailscale) {
+    await prepareTailnetGuest(vm, wispEnabled);
+    vm.write('LD_LIBRARY_PATH=/data/runtime/usr/lib /data/runtime/usr/bin/node /tmp/node-red-tailnet-test.cjs & npm_config_userconfig=/tmp/node-red-tailnet.npmrc npm_config_maxsockets=4 sh /tmp/start-node-red-tailnet\n');
+  } else {
+    vm.write(wispEnabled ? 'npm_config_offline=false npm_config_maxsockets=4 sh /data/start-guest\n' : 'sh /data/start-guest\n');
+  }
   await ready;
+  if (tailscale) tailnet.guestReady(vm);
   await registerEditorSession(registration);
   const editor = document.createElement('iframe');
   editor.title = localize('Node-RED エディター', 'Node-RED editor');
@@ -209,6 +229,7 @@ async function boot(backupFile) {
 
 function start(file) {
   boot(file).catch(error => {
+    if (!vm) tailnet.close();
     status.textContent = localize('起動できませんでした。', 'Startup failed. ') + error.message;
     console.error(error);
   });

@@ -13,6 +13,15 @@ header { flex: none; overflow-x: auto; white-space: nowrap; min-height: 49px; bo
 #guest-drop { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; border: 1px dashed #666; border-radius: 4px; padding: 4px 8px; font-size: .85rem }
 #editor-actions { display: flex; flex: none; gap: 8px }
 iframe { display: block; width: 100%; flex: 1; min-height: 0; border: 0 }
+#tailnet-dialog { box-sizing: border-box; width: min(640px, 94vw); padding: 20px 24px; border: 1px solid #596478; border-radius: 8px }
+#tailnet-dialog::backdrop { background: #0004 }
+#tailnet-dialog h2 { margin: 0 0 16px; font-size: 1.25rem }
+.tailnet-fields { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 8px 14px; overflow-wrap: anywhere }
+.tailnet-fields input, .tailnet-fields select { box-sizing: border-box; width: min(100%, 18rem) }
+#tailnet-name-help, #tailnet-exit-help { grid-column: 2; margin: 0; font-size: .85rem; color: #5f6368 }
+.tailnet-fields > span:has(+ #tailnet-login[hidden]) { display: none }
+.tailnet-npm-row, .tailnet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 18px }
+#tailnet-close { margin-inline-start: auto }
 #terminal-dialog { box-sizing: border-box; width: min(900px, 94vw); height: min(520px, 86dvh); padding: 0; border: 1px solid #666; color: #fff; background: #151515 }
 #terminal-dialog::backdrop { background: #0006 }
 #terminal-dialog[open] { display: flex; flex-direction: column }
@@ -27,6 +36,7 @@ iframe { display: block; width: 100%; flex: 1; min-height: 0; border: 0 }
     <span id="guest-drop" role="status" hidden></span>
   </div>
   <div id="editor-actions">
+    <button id="tailnet-open" type="button" aria-haspopup="dialog">Tailscale</button>
     <button id="backup" type="button" disabled>Backup</button>
     <button id="restore" type="button">Restore</button>
     <input id="restore-file" type="file" accept=".gz,.tgz" hidden>
@@ -35,6 +45,30 @@ iframe { display: block; width: 100%; flex: 1; min-height: 0; border: 0 }
     <button id="open-terminal" type="button" aria-haspopup="dialog" disabled>Terminal</button>
   </div>
 </header>
+<dialog id="tailnet-dialog" aria-labelledby="tailnet-title">
+  <h2 id="tailnet-title">Tailscale settings</h2>
+  <div class="tailnet-fields">
+    <span id="tailnet-dns-label">Tailscale DNS name</span><span id="tailnet-dns">—</span>
+    <span id="tailnet-status-label">Status</span><span id="tailnet-status" role="status"></span>
+    <span></span><a id="tailnet-login" target="_blank" rel="noopener noreferrer" hidden>Sign in to Tailscale</a>
+    <label id="tailnet-name-label" for="tailnet-device">Device name</label>
+    <input id="tailnet-device" form="tailnet-form" name="device" aria-describedby="tailnet-name-help" list="tailnet-names" pattern="[a-z0-9][a-z0-9\-]{0,31}" required>
+    <datalist id="tailnet-names"></datalist>
+    <p id="tailnet-name-help">Use a different name in each tab you connect. Reuse a name to reconnect to that device later.</p>
+    <label id="tailnet-exit-label" for="tailnet-exit">Exit node</label>
+    <select id="tailnet-exit" aria-describedby="tailnet-exit-help" disabled></select>
+    <p id="tailnet-exit-help">Changing the Exit Node applies without a restart.</p>
+  </div>
+  <div class="tailnet-npm-row">
+    <span id="tailnet-npm" role="status">npm: —</span>
+    <button id="tailnet-npm-retry" type="button" disabled>Check npm via Exit Node</button>
+  </div>
+  <form id="tailnet-form" class="tailnet-actions">
+    <button id="tailnet-start">Connect and restart</button>
+    <button id="tailnet-off" type="button">Disconnect and restart</button>
+    <button id="tailnet-close" type="button">Close</button>
+  </form>
+</dialog>
 <dialog id="terminal-dialog" aria-labelledby="terminal-title">
   <div id="terminal-toolbar">
     <strong id="terminal-title">Guest terminal</strong>
@@ -53,5 +87,5 @@ if (/^ja(?:-|$)/i.test(navigator.language)) {
   document.querySelector('#close-terminal').textContent = '閉じる';
 }
 </script>
-<script type="module" src="./boot.js?v=22"></script>
+<script type="module" src="./boot.js?v=tailnet-12"></script>
 </html>
