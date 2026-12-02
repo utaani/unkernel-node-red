@@ -1,10 +1,10 @@
-import { createKernel } from './sdk-v0261130/web.mjs';
+import { createKernel } from './sdk-v0261202/web.mjs';
 import { enableFileDrop } from './file-drop.js?v=2';
 import { prepareTailnetGuest, setupTailnet } from './tailnet.js?v=startup-menu-1';
 import { enableTerminal } from './terminal/session.js';
 
 const versions = document.querySelector('#versions');
-const unkernelVersion = 'v0.3.0-261130-3ef745b';
+const unkernelVersion = 'v0.3.0-261202-b033dc7';
 versions.textContent = 'unkernel ' + unkernelVersion;
 
 const status = document.querySelector('#status');
@@ -80,7 +80,7 @@ startupNotice.textContent = downloadAgain
   : cleanStart
     ? localize('fresh=1：初期状態から起動します。', 'fresh=1: starting a clean guest.')
     : '';
-const defaultAutomaticDisk = 'startup-autoclean-3ef745b-data3-768m-1cpu';
+const defaultAutomaticDisk = 'startup-autoclean-b033dc7-data3-768m-1cpu';
 
 async function lockAutomaticDisk(automaticDisk) {
   if (!navigator.locks) throw new Error('Web Locks API unavailable');
@@ -157,11 +157,11 @@ async function boot(backupFile, fallback = false, tailnetOptions) {
     return image;
   }
   let restoring = false;
-  const alpineUrl = new URL('./alpine.erofs?v=3ef745b', location.href);
+  const alpineUrl = new URL('./alpine.erofs?v=b033dc7', location.href);
   const [image, alpine, wasm] = await Promise.all([
     fetchImage('./node-red.kwsparse.gz?v=3'),
     downloadAgain ? fetchImage(alpineUrl) : undefined,
-    downloadAgain ? fetchImage('./sdk-v0261130/unkernel.wasm') : undefined,
+    downloadAgain ? fetchImage('./sdk-v0261202/unkernel.wasm') : undefined,
   ]);
   const disk = { kind: 'data', name: 'node-red-aarch64-data', mode: 'snapshot',
     template: new Uint8Array(await image.arrayBuffer()) };
@@ -170,7 +170,7 @@ async function boot(backupFile, fallback = false, tailnetOptions) {
   let releaseAutomatic;
   let automaticDirectories;
   let seedAutomatically = false;
-  const automaticDisk = tailscale ? 'startup-tailnet-3ef745b-data3-768m-1cpu-' + tailscale.hostname : defaultAutomaticDisk;
+  const automaticDisk = tailscale ? 'startup-tailnet-b033dc7-data3-768m-1cpu-' + tailscale.hostname : defaultAutomaticDisk;
   const automaticReadyKey = automaticDisk + ':ready';
   const autoEligible = !fallback && !cleanStart && !backupFile && !wispEnabled
     && (tailscale || !argumentsFromUrl.has('tailnet'));

@@ -758,7 +758,7 @@ function nalUnits(b) {
 }
 const nalTypes = (b) => nalUnits(b).map((n) => n.type);
 const START$2 = Uint8Array.of(0, 0, 0, 1);
-function concat$3(parts) {
+function concat$4(parts) {
 	const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
 	let o = 0;
 	for (const p of parts) {
@@ -784,7 +784,7 @@ function avccToAnnexB(avcc) {
 			o += len;
 		}
 	}
-	return parts.length ? concat$3(parts) : null;
+	return parts.length ? concat$4(parts) : null;
 }
 function parameterSets(b) {
 	const units = nalUnits(b);
@@ -799,12 +799,12 @@ function parameterSets(b) {
 		if (u.type === 7) sps = true;
 		else pps = true;
 	}
-	return sps && pps ? concat$3(parts) : null;
+	return sps && pps ? concat$4(parts) : null;
 }
 function withParameterSets(chunk, sets) {
 	const t = nalTypes(chunk);
 	if (t.includes(7) && t.includes(8)) return chunk;
-	return sets ? concat$3([sets, chunk]) : null;
+	return sets ? concat$4([sets, chunk]) : null;
 }
 function constrainBaseline(b) {
 	let n = 0;
@@ -1115,7 +1115,7 @@ var H264Pattern = class {
 			else if (nc < 8) b.u(4, 15);
 			else b.u(6, 3);
 		}
-		return concat$3([
+		return concat$4([
 			this.#sps(),
 			this.#pps(),
 			nal(3, 5, b.trailing())
@@ -6246,12 +6246,65 @@ const OPENED_SIZE = 14;
 const EMPTY$2 = /* @__PURE__ */ new Uint8Array(0);
 var PtyError = class extends Error {
 	code;
-	constructor(code, message, cause) {
+	stage;
+	guestCode;
+	constructor(code, message, cause, start) {
 		super(message, cause === void 0 ? void 0 : { cause });
 		this.name = "PtyError";
 		this.code = code;
+		this.stage = start?.stage;
+		this.guestCode = start?.guestCode;
 	}
 };
+const STRERROR = /* @__PURE__ */ new Map([
+	["Argument list too long", "E2BIG"],
+	["Permission denied", "EACCES"],
+	["Resource temporarily unavailable", "EAGAIN"],
+	["Bad address", "EFAULT"],
+	["Invalid argument", "EINVAL"],
+	["I/O error", "EIO"],
+	["Input/output error", "EIO"],
+	["Is a directory", "EISDIR"],
+	["Accessing a corrupted shared library", "ELIBBAD"],
+	["Symbolic link loop", "ELOOP"],
+	["Too many levels of symbolic links", "ELOOP"],
+	["No file descriptors available", "EMFILE"],
+	["Too many open files", "EMFILE"],
+	["Filename too long", "ENAMETOOLONG"],
+	["File name too long", "ENAMETOOLONG"],
+	["Too many open files in system", "ENFILE"],
+	["No such file or directory", "ENOENT"],
+	["Exec format error", "ENOEXEC"],
+	["Out of memory", "ENOMEM"],
+	["Cannot allocate memory", "ENOMEM"],
+	["Not a directory", "ENOTDIR"],
+	["Operation not permitted", "EPERM"],
+	["Stale file handle", "ESTALE"],
+	["Stale NFS file handle", "ESTALE"],
+	["Text file busy", "ETXTBSY"]
+]);
+const ERROR_MAX = 255;
+function ttyStartFailure(text, truncated = false) {
+	if (text.startsWith("no user ")) return { stage: "user" };
+	for (const [prefix, stage] of [
+		["exec ", "exec"],
+		["chdir ", "chdir"],
+		["cannot become ", "user"]
+	]) {
+		if (!text.startsWith(prefix)) continue;
+		const at = text.lastIndexOf(": ");
+		if (at < prefix.length) return truncated ? { stage } : void 0;
+		const guestCode = truncated ? void 0 : STRERROR.get(text.slice(at + 2));
+		return guestCode ? {
+			stage,
+			guestCode
+		} : { stage };
+	}
+}
+function remoteError(payload) {
+	const text = new TextDecoder().decode(payload);
+	return new PtyError("EREMOTE", `kwtty: ${text}`, void 0, ttyStartFailure(text, payload.length >= ERROR_MAX));
+}
 function u16$1(v, what) {
 	const n = v ?? 0;
 	if (!Number.isInteger(n) || n < 0 || n > 65535) throw new RangeError(`kwtty: ${what} ${v} is not an integer from 0 to 65535`);
@@ -6313,7 +6366,7 @@ function encodeTtyOpen(opts) {
 	} else {
 		const u = opts.user === void 0 ? "" : String(opts.user);
 		if (typeof opts.user === "number" ? !Number.isInteger(opts.user) || opts.user < 0 || opts.user > 4294967295 : !/^[^\0:\n]{0,64}$/.test(u) || opts.user !== void 0 && !u) throw new RangeError(`kwtty: user ${JSON.stringify(opts.user)} is not a uid or a name of 1 to 64 characters without ":", newline or NUL`);
-		opt(7 | (u === "" || u === "root" || u === "0" ? 0 : 128), enc.encode(u));
+		opt(7 | (u === "" || u === "root" || u === "0" || opts.asDefault ? 0 : 128), enc.encode(u));
 	}
 	if (opts.detach) {
 		if (opts.pipes || opts.connect !== void 0) throw new RangeError("kwtty: only a session on a pty can be detachable");
@@ -6762,7 +6815,7 @@ async function readOpened(reader, parser) {
 					pts: dv.getUint32(10, true)
 				};
 			}
-			if (f.type === 5) throw new PtyError("EREMOTE", `kwtty: ${new TextDecoder().decode(f.payload)}`);
+			if (f.type === 5) throw remoteError(f.payload);
 			if (f.type === 2 || f.type === 4 || f.flags & 1) throw new PtyError("EPROTO", `kwtty: frame type ${f.type} before OPENED`);
 		}
 		let r;
@@ -6802,6 +6855,35 @@ async function openSession(vsock, payload, opts) {
 		throw e;
 	}
 }
+const DEFAULT_USER = "user";
+const defaultUsers = /* @__PURE__ */ new WeakMap();
+function watchDefaultUser(vsock, log) {
+	defaultUsers.set(vsock, {
+		log,
+		settled: false
+	});
+}
+async function openProgram(vsock, payload, opts) {
+	const w = opts.user === void 0 ? defaultUsers.get(vsock) : void 0;
+	if (!w || w.settled) return openSession(vsock, payload(false), opts);
+	const start = performance.now();
+	try {
+		const s = await openSession(vsock, payload(true), opts);
+		w.settled = true;
+		return s;
+	} catch (e) {
+		if (!(e instanceof PtyError && e.code === "EREMOTE" && e.message === `kwtty: no user ${DEFAULT_USER}`)) throw e;
+		if (!w.settled) {
+			w.settled = true;
+			w.log(`[host] distro: the image has no account "${DEFAULT_USER}", so exec() and spawn() run programs as root; pass user: "root" to run as root without this warning, or add the account to the image`);
+		}
+		const timeout = opts.timeout ?? DEFAULT_TIMEOUT_MS$2;
+		return openSession(vsock, payload(false), {
+			...opts,
+			timeout: Math.max(1, timeout - (performance.now() - start))
+		});
+	}
+}
 async function spawnPty(vsock, file, args = [], opts = {}) {
 	const size = {
 		cols: opts.cols ?? DEFAULT_COLS,
@@ -6814,12 +6896,16 @@ async function spawnPty(vsock, file, args = [], opts = {}) {
 		id: newSessionId(),
 		timeout: detachTimeout
 	} : void 0;
-	const s = await openSession(vsock, encodeTtyOpen({
+	const s = await openProgram(vsock, (asDefault) => encodeTtyOpen({
 		...rest,
 		...size,
 		file,
 		args,
-		detach
+		detach,
+		...asDefault ? {
+			user: DEFAULT_USER,
+			asDefault
+		} : {}
 	}), opts);
 	const id = detach && s.opened.features & 8 ? detach.id : void 0;
 	return new PtySession(s.conn, s.reader, s.writer, s.parser, s.opened, size, vsock, id);
@@ -6861,13 +6947,18 @@ async function attachPty(vsock, session, opts = {}) {
 	return new PtySession(s.conn, s.reader, s.writer, s.parser, s.opened, size, vsock, id);
 }
 async function spawnSubprocess(vsock, file, args = [], opts = {}) {
-	const s = await openSession(vsock, encodeTtyOpen({
+	if (opts.detachable) throw new RangeError("kwtty: only a session on a pty can be detachable");
+	const s = await openProgram(vsock, (asDefault) => encodeTtyOpen({
 		...opts,
 		cols: 0,
 		rows: 0,
 		file,
 		args,
-		pipes: true
+		pipes: true,
+		...asDefault ? {
+			user: DEFAULT_USER,
+			asDefault
+		} : {}
 	}), opts);
 	return new PipeSession(s.conn, s.reader, s.writer, s.parser, s.opened);
 }
@@ -7039,7 +7130,7 @@ const REASON = /^[\t\x20-\x7e\x80-\xff]*$/;
 const EMPTY$1 = /* @__PURE__ */ new Uint8Array(0);
 const noop$1 = () => {};
 const malformed = (what) => /* @__PURE__ */ new TypeError(`fetchOver: malformed response: ${what}`);
-function latin1$1(b) {
+function latin1$2(b) {
 	let s = "";
 	for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192));
 	return s;
@@ -7049,7 +7140,7 @@ function latin1Bytes(s) {
 	for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
 	return b;
 }
-function concat$2(a, b) {
+function concat$3(a, b) {
 	const out = new Uint8Array(a.length + b.length);
 	out.set(a);
 	out.set(b, a.length);
@@ -7074,7 +7165,7 @@ var Input = class {
 				break;
 			}
 			if (!value.length) continue;
-			this.#buf = this.#buf.length ? concat$2(this.#buf, value) : value;
+			this.#buf = this.#buf.length ? concat$3(this.#buf, value) : value;
 			return true;
 		}
 		return false;
@@ -7097,7 +7188,7 @@ var Input = class {
 				const line = this.take(i + 1);
 				this.lineBytes += line.length;
 				const end = line.length >= 2 && line[line.length - 2] === 13 ? line.length - 2 : line.length - 1;
-				return latin1$1(line.subarray(0, end));
+				return latin1$2(line.subarray(0, end));
 			}
 			from = this.#buf.length;
 			if (!await this.more()) return null;
@@ -7226,7 +7317,7 @@ async function fetchOver(connect, input, init) {
 	signal.addEventListener("abort", onAbort, { once: true });
 	(async () => {
 		try {
-			if (bodyBytes && bodyBytes.length <= 65536) await writer.write(concat$2(headBytes, bodyBytes));
+			if (bodyBytes && bodyBytes.length <= 65536) await writer.write(concat$3(headBytes, bodyBytes));
 			else {
 				await writer.write(headBytes);
 				if (bodyBytes) await writer.write(bodyBytes);
@@ -12358,7 +12449,7 @@ function sliceRanges(p) {
 	}
 	return out;
 }
-function concat$1(parts) {
+function concat$2(parts) {
 	if (parts.length === 1) return parts[0];
 	let n = 0;
 	for (const p of parts) n += p.length;
@@ -16005,7 +16096,7 @@ function vp9Adapter(profile, conservative = false) {
 			added: true
 		} : null,
 		picture(p) {
-			const data = concat$1(sliceRanges(p));
+			const data = concat$2(sliceRanges(p));
 			if (!data.length) throw new Error("no slice data");
 			const frames = vp9Frames(data);
 			const key = frames[0].key;
@@ -18041,7 +18132,7 @@ const KWSPARSE_MAGIC = "KWSPARS1";
 const HEADER = 24;
 function isZeroBlock(b) {
 	if ((b.byteOffset & 3) === 0 && (b.length & 3) === 0) {
-		const w = new Uint32Array(b.buffer, b.byteOffset, b.length >> 2);
+		const w = new Uint32Array(b.buffer, b.byteOffset, b.length / 4);
 		for (let i = 0; i < w.length; i++) if (w[i]) return false;
 		return true;
 	}
@@ -18049,6 +18140,7 @@ function isZeroBlock(b) {
 	return true;
 }
 function kwsparseHeader(size, blockSize, indices) {
+	checkGeometry(size, blockSize);
 	const out = new Uint8Array(HEADER + 8 * indices.length);
 	const dv = new DataView(out.buffer);
 	for (let i = 0; i < 8; i++) out[i] = KWSPARSE_MAGIC.charCodeAt(i);
@@ -18062,6 +18154,10 @@ function kwsparseHeader(size, blockSize, indices) {
 		dv.setBigUint64(HEADER + 8 * i, BigInt(b), true);
 	});
 	return out;
+}
+function checkGeometry(size, blockSize) {
+	if (!Number.isSafeInteger(size) || size < 0) throw new Error(`kwsparse: bad image size ${size}`);
+	if (!Number.isInteger(blockSize) || blockSize < 512 || blockSize > 4294967295 || blockSize & blockSize - 1) throw new Error(`kwsparse: bad block size ${blockSize}`);
 }
 function encodeKwsparse({ size, blockSize = 4096, blocks }) {
 	const list = [...blocks].filter(([, d]) => {
@@ -18082,7 +18178,7 @@ function decodeKwsparse(bytes) {
 	const size = Number(dv.getBigUint64(8, true));
 	const blockSize = dv.getUint32(16, true);
 	const n = dv.getUint32(20, true);
-	if (!blockSize || blockSize & blockSize - 1 || blockSize < 512) throw new Error(`kwsparse: bad block size ${blockSize}`);
+	checkGeometry(size, blockSize);
 	const dataAt = HEADER + 8 * n;
 	if (u8.length !== dataAt + n * blockSize) throw new Error(`kwsparse: ${u8.length} bytes, expected ${dataAt + n * blockSize} for ${n} blocks`);
 	const indices = new Array(n);
@@ -18585,8 +18681,7 @@ var CowDisk = class CowDisk {
 	}
 	#zero(b) {
 		this.#dropAhead(b);
-		const cur = this.mem.get(b);
-		if (this.base.zero && !this.stored.has(b) && !(cur && this.frozen.has(cur))) {
+		if (this.base.zero && !this.stored.has(b) && !(this.saving && this.mem.has(b))) {
 			this.mem.delete(b);
 			this.dirty.delete(b);
 			return;
@@ -19493,11 +19588,156 @@ function jitSimd() {
 		return false;
 	}
 }
+const CAP_FMA = 64;
+function fmaBody(t, op) {
+	const splat = t === 124 ? 20 : 19;
+	const b = [
+		0,
+		32,
+		0,
+		253,
+		splat,
+		32,
+		1,
+		253,
+		splat,
+		32,
+		2,
+		253,
+		splat,
+		253,
+		op,
+		2,
+		253,
+		t === 124 ? 33 : 31,
+		0,
+		11
+	];
+	return [b.length, ...b];
+}
+const FMA_PROBE = new Uint8Array([
+	0,
+	97,
+	115,
+	109,
+	1,
+	0,
+	0,
+	0,
+	1,
+	15,
+	2,
+	96,
+	3,
+	124,
+	124,
+	124,
+	1,
+	124,
+	96,
+	3,
+	125,
+	125,
+	125,
+	1,
+	125,
+	3,
+	5,
+	4,
+	0,
+	0,
+	1,
+	1,
+	7,
+	17,
+	4,
+	1,
+	97,
+	0,
+	0,
+	1,
+	98,
+	0,
+	1,
+	1,
+	99,
+	0,
+	2,
+	1,
+	100,
+	0,
+	3,
+	10,
+	85,
+	4,
+	...fmaBody(124, 135),
+	...fmaBody(124, 136),
+	...fmaBody(125, 133),
+	...fmaBody(125, 134)
+]);
+function jitFma() {
+	try {
+		const { a, b, c, d } = new WebAssembly.Instance(new WebAssembly.Module(FMA_PROBE)).exports;
+		const x = 1 + 2 ** -27, y = 1 + 2 ** -26, fx = 1 + 2 ** -12, fy = 1 + 2 ** -11;
+		return a(x, x, -y) === 2 ** -54 && b(x, x, y) === -(2 ** -54) && c(fx, fx, -fy) === 2 ** -24 && d(fx, fx, fy) === -(2 ** -24);
+	} catch {
+		return false;
+	}
+}
+const CAP_TAIL = 128;
+const CAP_V2 = 256;
+const CAP_CHAIN = 512;
+const TAIL_PROBE = new Uint8Array([
+	0,
+	97,
+	115,
+	109,
+	1,
+	0,
+	0,
+	0,
+	1,
+	4,
+	1,
+	96,
+	0,
+	0,
+	3,
+	2,
+	1,
+	0,
+	10,
+	6,
+	1,
+	4,
+	0,
+	18,
+	0,
+	11
+]);
+function jitTail() {
+	const g = globalThis;
+	const ua = g.navigator?.userAgent ?? "";
+	const pin = globalThis.KW_JIT_TAIL ?? hostEnv("KW_JIT_TAIL");
+	if (pin === "0") return false;
+	if (pin !== "1" && (g.Bun !== void 0 || /AppleWebKit/.test(ua) && /Mobile\//.test(ua) && !/Chrome\/|Chromium\/|Edg\/|Firefox\//.test(ua))) return false;
+	try {
+		return WebAssembly.validate(TAIL_PROBE);
+	} catch {
+		return false;
+	}
+}
+function hostEnv(name) {
+	return globalThis.process?.env?.[name];
+}
 const WARM = 1;
 const MAX_MODULE = 1 << 20;
 const MAX_LOGGED = 5;
 const KWEMU_STATS_WORDS = 1269;
 const KW_CPU_ICOUNT = 32;
+const COST_SLOW_US_PER_KIB = 68;
+const COST_NORMAL_US_PER_KIB = 54;
+const COST_MIN_COMPILES = 64;
 const RETAINED_NUDGE = 256;
 const RETAINED_LIMIT = 2048;
 const NUDGE_BYTES = 64 << 20;
@@ -19519,7 +19759,10 @@ var JitHost = class {
 	#debugStats;
 	#cpuOfBuf;
 	#simd;
+	#fma;
+	#tail;
 	#buf;
+	#slow = false;
 	constructor(opts) {
 		this.#opts = opts;
 		const enabled = opts.enabled !== false && typeof WebAssembly === "object" && typeof WebAssembly.Module === "function" && typeof WebAssembly.Instance === "function";
@@ -19593,7 +19836,10 @@ var JitHost = class {
 		}
 		const shared = typeof SharedArrayBuffer !== "undefined" && this.#opts.memory().buffer instanceof SharedArrayBuffer;
 		this.#simd ??= jitSimd();
-		return CAP_AVAILABLE | (this.#opts.memory64() ? 0 : CAP_MEM32) | (shared ? CAP_SHARED : 0) | CAP_TABLE | (this.#simd ? CAP_SIMD : 0);
+		this.#fma ??= this.#simd && jitFma();
+		this.#tail ??= jitTail();
+		const v2 = hostEnv("KW_JIT_V2") === "1", chain = this.#tail && hostEnv("KW_JIT_CHAIN") !== "0";
+		return CAP_AVAILABLE | (this.#opts.memory64() ? 0 : CAP_MEM32) | (shared ? CAP_SHARED : 0) | CAP_TABLE | (this.#simd ? CAP_SIMD : 0) | (this.#fma ? CAP_FMA : 0) | (this.#tail ? CAP_TAIL : 0) | (v2 ? CAP_V2 : 0) | (chain ? CAP_CHAIN : 0);
 	}
 	compile(ptr, len, slot, flags = 0) {
 		const st = this.stats;
@@ -19628,7 +19874,7 @@ var JitHost = class {
 			else this.#saved.set(slot, prev);
 			st.compiled++;
 			st.bytes += n;
-			return 0;
+			return this.#cost();
 		} catch (e) {
 			st.failed++;
 			this.#warn(`compile into slot ${slot} failed: ${e?.message ?? e}`);
@@ -19641,6 +19887,15 @@ var JitHost = class {
 			if (st.live > st.maxLive) st.maxLive = st.live;
 			this.#publish();
 		}
+	}
+	#cost() {
+		const pin = hostEnv("KW_JIT_COST");
+		if (pin === "1" || pin === "2") return Number(pin);
+		const st = this.stats;
+		if (st.compiled < COST_MIN_COMPILES || st.bytes <= 0) return 0;
+		const us = st.compileMs * 1e3 / (st.bytes / 1024);
+		this.#slow = us >= (this.#slow ? COST_NORMAL_US_PER_KIB : COST_SLOW_US_PER_KIB);
+		return this.#slow ? 2 : 1;
 	}
 	free(slot) {
 		try {
@@ -19719,9 +19974,6 @@ const FILETYPE_REGULAR_FILE = 4;
 const OFLAGS_DIRECTORY = 2;
 const encoder$1 = new TextEncoder();
 const decoder$2 = new TextDecoder();
-function never() {
-	return new Promise(() => {});
-}
 const STACK_DROPPED = Symbol("unkernel stack dropped");
 function stackDropped() {
 	return Promise.reject(STACK_DROPPED);
@@ -20048,7 +20300,7 @@ var WasiHost = class {
 				return ERRNO.SUCCESS;
 			},
 			poll_oneoff: new WebAssembly.Suspending((inp, out, nsubs, nevents) => {
-				if (k.result) return never();
+				if (k.result) return stackDropped();
 				if (!nsubs) return ERRNO.INVAL;
 				const subs = w.subscriptions(inp, nsubs);
 				const now = w.ready(subs);
@@ -20063,7 +20315,7 @@ var WasiHost = class {
 				k.stats.idles++;
 				let wait = 1e400;
 				for (const s of subs) if (s.tag === EVENTTYPE_CLOCK) wait = Math.min(wait, Number(s.deadline - w.clockNs(s.clock)) / 1e6);
-				return new Promise((resolve) => {
+				return new Promise((resolve, reject) => {
 					let timer = null;
 					let settled = false;
 					const done = () => {
@@ -20072,7 +20324,7 @@ var WasiHost = class {
 						if (timer !== null) clearTimeout(timer);
 						k.idleWake = null;
 						k.poller?.awake();
-						if (k.result) return;
+						if (k.result) return reject(STACK_DROPPED);
 						w.writeEvents(out, nevents, w.ready(subs));
 						resolve(ERRNO.SUCCESS);
 					};
@@ -20083,17 +20335,18 @@ var WasiHost = class {
 				});
 			}),
 			sched_yield: new WebAssembly.Suspending(() => {
-				if (k.result) return never();
+				if (k.result) return stackDropped();
 				k.stats.yields++;
-				return yieldToEventLoop().then(() => k.result ? never() : ERRNO.SUCCESS);
+				return yieldToEventLoop().then(() => k.result ? stackDropped() : ERRNO.SUCCESS);
 			}),
 			proc_exit: new WebAssembly.Suspending((code) => {
 				w.exit(code);
-				return never();
+				return stackDropped();
 			})
 		};
 	}
 };
+const MAX_CPUS = 16;
 var ConsoleOrder = class {
 	next = 0;
 	held = /* @__PURE__ */ new Map();
@@ -21597,7 +21850,8 @@ function snapshotDeviceMismatch(saved, present, mac) {
 	return null;
 }
 function snapshotCpuMismatch(saved, cpus) {
-	const had = saved.cpus ?? 1;
+	const had = Math.min(saved.cpus ?? 1, 16);
+	cpus = Math.min(cpus, 16);
 	if (had === cpus) return null;
 	return `the snapshot has ${had} CPU${had === 1 ? "" : "s"}, this machine has ${cpus}`;
 }
@@ -21806,6 +22060,450 @@ function decodeSnapshot(bytes) {
 		devices: h.devices && typeof h.devices === "object" ? h.devices : {},
 		...ttys.length ? { ttys } : {}
 	};
+}
+function decodeRemap(r) {
+	const map = () => {
+		const n = r.uleb();
+		const m = new Int32Array(n);
+		let prev = -1;
+		for (let i = 0; i < n; i++) m[i] = prev = prev + 1 + r.zig();
+		return m;
+	};
+	const funcs = map(), globals = map(), types = map();
+	const nd = r.uleb();
+	const data = new Float64Array(nd * 3);
+	let at = 0;
+	for (let i = 0; i < nd; i++) {
+		data[i * 3] = at += r.uleb();
+		data[i * 3 + 1] = at += r.uleb();
+		data[i * 3 + 2] = r.zig();
+	}
+	return {
+		funcs,
+		globals,
+		types,
+		data
+	};
+}
+var Out = class {
+	buf;
+	n = 0;
+	constructor(size) {
+		this.buf = new Uint8Array(size);
+	}
+	grow(k) {
+		if (this.n + k <= this.buf.length) return;
+		const b = new Uint8Array(Math.max(this.buf.length * 2, this.n + k));
+		b.set(this.buf.subarray(0, this.n));
+		this.buf = b;
+	}
+	bytes(u8) {
+		this.grow(u8.length);
+		this.buf.set(u8, this.n);
+		this.n += u8.length;
+	}
+	uleb(v) {
+		this.grow(10);
+		do {
+			let b = v % 128;
+			v = Math.floor(v / 128);
+			if (v) b |= 128;
+			this.buf[this.n++] = b;
+		} while (v);
+	}
+	sleb(v) {
+		this.grow(11);
+		if (typeof v === "number") for (;;) {
+			const b = (v % 128 + 128) % 128;
+			v = (v - b) / 128;
+			if (v === 0 && !(b & 64) || v === -1 && b & 64) {
+				this.buf[this.n++] = b;
+				return;
+			}
+			this.buf[this.n++] = b | 128;
+		}
+		for (;;) {
+			const b = Number(v & 127n);
+			v >>= 7n;
+			if (v === 0n && !(b & 64) || v === -1n && b & 64) {
+				this.buf[this.n++] = b;
+				return;
+			}
+			this.buf[this.n++] = b | 128;
+		}
+	}
+};
+function moduleSections(w) {
+	let p = 8;
+	const out = [];
+	while (p < w.length) {
+		const start = p, id = w[p++];
+		let size = 0, s = 1, c;
+		do {
+			c = w[p++];
+			size += (c & 127) * s;
+			s *= 128;
+		} while (c & 128);
+		out.push([
+			id,
+			start,
+			p,
+			p + size
+		]);
+		p += size;
+	}
+	return out;
+}
+function walkBody(w, p, end, imm) {
+	const uleb = () => {
+		let v = 0, s = 1, c;
+		do {
+			c = w[p++];
+			v += (c & 127) * s;
+			s *= 128;
+		} while (c & 128);
+		return v;
+	};
+	const sleb = () => {
+		const s0 = p;
+		let v = 0, mul = 1, c;
+		do {
+			c = w[p++];
+			if (p - s0 > 7) {
+				p = s0;
+				let b = 0n, sh = 0n;
+				do {
+					c = w[p++];
+					b |= BigInt(c & 127) << sh;
+					sh += 7n;
+				} while (c & 128);
+				if (c & 64) b -= 1n << sh;
+				return b;
+			}
+			v += (c & 127) * mul;
+			mul *= 128;
+		} while (c & 128);
+		if (c & 64) v -= mul;
+		return v;
+	};
+	const memarg = () => {
+		if (uleb() & 64) uleb();
+		const s = p;
+		imm("offset", uleb(), s, p);
+	};
+	const blocktype = () => {
+		const b = w[p];
+		if (b === 64 || b >= 111 && b <= 127) {
+			p++;
+			return;
+		}
+		const s = p;
+		imm("blocktype", Number(sleb()), s, p);
+	};
+	const nl = uleb();
+	for (let i = 0; i < nl; i++) {
+		uleb();
+		p++;
+	}
+	while (p < end) {
+		const op = w[p++];
+		if (op <= 1 || op === 5 || op === 11 || op === 15 || op === 26 || op === 27 || op >= 69 && op <= 196 || op === 209) continue;
+		switch (op) {
+			case 2:
+			case 3:
+			case 4:
+				blocktype();
+				break;
+			case 12:
+			case 13:
+			case 32:
+			case 33:
+			case 34:
+			case 37:
+			case 38:
+				uleb();
+				break;
+			case 14: {
+				const n = uleb();
+				for (let i = 0; i <= n; i++) uleb();
+				break;
+			}
+			case 16:
+			case 18:
+			case 210: {
+				const s = p;
+				imm("func", uleb(), s, p);
+				break;
+			}
+			case 17:
+			case 19: {
+				const s = p;
+				imm("type", uleb(), s, p);
+				uleb();
+				break;
+			}
+			case 28: {
+				const n = uleb();
+				p += n;
+				break;
+			}
+			case 35:
+			case 36: {
+				const s = p;
+				imm("global", uleb(), s, p);
+				break;
+			}
+			case 63:
+			case 64:
+				uleb();
+				break;
+			case 65: {
+				const s = p;
+				imm("const32", sleb(), s, p);
+				break;
+			}
+			case 66: {
+				const s = p;
+				imm("const64", sleb(), s, p);
+				break;
+			}
+			case 67:
+				p += 4;
+				break;
+			case 68:
+				p += 8;
+				break;
+			case 208:
+				p++;
+				break;
+			case 252: {
+				const sub = uleb();
+				if (sub <= 7) break;
+				if (sub === 9 || sub === 11 || sub === 13 || sub === 15 || sub === 16 || sub === 17) uleb();
+				else if (sub === 8 || sub === 10 || sub === 12 || sub === 14) {
+					uleb();
+					uleb();
+				} else throw new Error(`kremap: unknown opcode 0xfc ${sub}`);
+				break;
+			}
+			case 254:
+				if (uleb() === 3) p++;
+				else memarg();
+				break;
+			default:
+				if (op >= 40 && op <= 62) {
+					memarg();
+					break;
+				}
+				throw new Error(`kremap: unknown opcode 0x${op.toString(16)} at ${p - 1}`);
+		}
+	}
+}
+function mapData(data, v) {
+	let lo = 0, hi = data.length / 3 - 1;
+	while (lo <= hi) {
+		const mid = lo + hi >> 1;
+		if (v < data[mid * 3]) hi = mid - 1;
+		else if (v >= data[mid * 3 + 1]) lo = mid + 1;
+		else return v + data[mid * 3 + 2];
+	}
+	return v;
+}
+function applyRemap(base, m) {
+	const code = moduleSections(base).find((s) => s[0] === 10);
+	if (!code) return base;
+	let p = code[2];
+	const uleb = () => {
+		let v = 0, s = 1, c;
+		do {
+			c = base[p++];
+			v += (c & 127) * s;
+			s *= 128;
+		} while (c & 128);
+		return v;
+	};
+	const n = uleb();
+	const body = new Out(code[3] - code[2] + 65536);
+	body.uleb(n);
+	const fn = new Out(65536);
+	const hasData = m.data.length > 0;
+	const map = (t, v) => v < t.length ? t[v] : v;
+	for (let i = 0; i < n; i++) {
+		const size = uleb(), start = p, end = p + size;
+		fn.n = 0;
+		let last = start;
+		walkBody(base, start, end, (kind, v, s, e) => {
+			let nv;
+			switch (kind) {
+				case "func":
+					nv = map(m.funcs, v);
+					break;
+				case "global":
+					nv = map(m.globals, v);
+					break;
+				case "type":
+				case "blocktype":
+					nv = map(m.types, v);
+					break;
+				case "offset":
+					if (!hasData) return;
+					nv = mapData(m.data, v);
+					break;
+				default:
+					if (!hasData || typeof v !== "number" || v <= 0 || v > 4294967295) return;
+					nv = mapData(m.data, v);
+			}
+			if (nv === v) return;
+			fn.bytes(base.subarray(last, s));
+			if (kind === "const32" || kind === "const64" || kind === "blocktype") fn.sleb(nv);
+			else fn.uleb(nv);
+			last = e;
+		});
+		fn.bytes(base.subarray(last, end));
+		body.uleb(fn.n);
+		body.bytes(fn.buf.subarray(0, fn.n));
+		p = end;
+	}
+	const out = new Out(base.length + body.n - (code[3] - code[2]) + 16);
+	out.bytes(base.subarray(0, code[1]));
+	out.uleb(10);
+	out.uleb(body.n);
+	out.bytes(body.buf.subarray(0, body.n));
+	out.bytes(base.subarray(code[3]));
+	return out.buf.subarray(0, out.n);
+}
+const SMP_PATCH_SECTION = "unkernel.kernel.smp.kwpatch";
+var Reader = class {
+	p = 0;
+	u8;
+	constructor(u8) {
+		this.u8 = u8;
+	}
+	uleb() {
+		let v = 0, s = 1, c;
+		do {
+			if (this.p >= this.u8.length) throw new Error("kernel patch: truncated");
+			c = this.u8[this.p++];
+			v += (c & 127) * s;
+			s *= 128;
+		} while (c & 128);
+		return v;
+	}
+	zig() {
+		const v = this.uleb();
+		return v % 2 ? -(v + 1) / 2 : v / 2;
+	}
+	take(n) {
+		if (this.p + n > this.u8.length) throw new Error("kernel patch: truncated");
+		const r = this.u8.subarray(this.p, this.p + n);
+		this.p += n;
+		return r;
+	}
+};
+function header(r) {
+	const magic = r.take(4);
+	if (magic[0] !== 75 || magic[1] !== 87 || magic[2] !== 80 || magic[3] !== 49) throw new Error("kernel patch: not a KWP1 patch");
+	return {
+		remap: !!(r.uleb() & 1),
+		baseLength: r.uleb(),
+		targetLength: r.uleb(),
+		baseSha256: r.take(32),
+		targetSha256: r.take(32)
+	};
+}
+async function applyKernelPatch(base, patch, { verify = true } = {}) {
+	const r = new Reader(patch);
+	const h = header(r);
+	if (base.length !== h.baseLength) throw new Error(`kernel patch: the base is ${base.length} bytes, the patch wants ${h.baseLength}`);
+	const subtle = verify ? globalThis.crypto?.subtle : void 0;
+	if (subtle && !equal(new Uint8Array(await subtle.digest("SHA-256", base)), h.baseSha256)) throw new Error("kernel patch: the base module is not the one the patch was made for");
+	let src = base;
+	if (h.remap) src = applyRemap(base, decodeRemap(r));
+	const n = r.uleb();
+	const ctrl = new Float64Array(n * 3);
+	for (let i = 0; i < n; i++) {
+		ctrl[i * 3] = r.uleb();
+		ctrl[i * 3 + 1] = r.uleb();
+		ctrl[i * 3 + 2] = r.zig();
+	}
+	let addTotal = 0;
+	for (let i = 0; i < n; i++) addTotal += ctrl[i * 3];
+	const diff = new Uint8Array(addTotal);
+	for (let i = 0; i < addTotal;) {
+		i += r.uleb();
+		const lit = r.uleb();
+		if (i + lit > addTotal) throw new Error("kernel patch: corrupt difference bytes");
+		diff.set(r.take(lit), i);
+		i += lit;
+	}
+	const extra = r.u8.subarray(r.p);
+	const out = new Uint8Array(h.targetLength);
+	let o = 0, op = 0, dp = 0, ep = 0;
+	for (let i = 0; i < n; i++) {
+		const add = ctrl[i * 3], copy = ctrl[i * 3 + 1], seek = ctrl[i * 3 + 2];
+		if (o + add + copy > out.length || op < 0 || op + add > src.length) throw new Error("kernel patch: corrupt control");
+		for (let k = 0; k < add; k++) out[o + k] = src[op + k] + diff[dp + k];
+		o += add;
+		op += add;
+		dp += add;
+		out.set(extra.subarray(ep, ep + copy), o);
+		o += copy;
+		ep += copy;
+		op += seek;
+	}
+	if (o !== out.length) throw new Error("kernel patch: short output");
+	if (subtle && !equal(new Uint8Array(await subtle.digest("SHA-256", out)), h.targetSha256)) throw new Error("kernel patch: the result does not match the patch's hash");
+	return out;
+}
+function equal(a, b) {
+	if (a.length !== b.length) return false;
+	for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+	return true;
+}
+const BUNDLE_PREFIX = "unkernel.";
+function customName(w, payload, end) {
+	let p = payload, n = 0, s = 1, c;
+	do {
+		c = w[p++];
+		n += (c & 127) * s;
+		s *= 128;
+	} while (c & 128);
+	if (p + n > end) throw new Error("kernel bundle: bad custom section");
+	let name = "";
+	for (let i = 0; i < n; i++) name += String.fromCharCode(w[p + i]);
+	return [name, p + n];
+}
+async function smpKernelFromBundle(bundle, opts) {
+	const secs = moduleSections(bundle);
+	let patch;
+	const kernel = [bundle.subarray(0, 8)], extra = [];
+	for (const [id, start, payload, end] of secs) {
+		if (id === 0) {
+			const [n, data] = customName(bundle, payload, end);
+			if (n === "unkernel.kernel.smp.kwpatch") {
+				patch = bundle.subarray(data, end);
+				continue;
+			}
+			if (n.startsWith(BUNDLE_PREFIX)) {
+				extra.push(bundle.subarray(start, end));
+				continue;
+			}
+		}
+		kernel.push(bundle.subarray(start, end));
+	}
+	if (!patch) return void 0;
+	return concat$1([await applyKernelPatch(concat$1(kernel), patch, opts), ...extra]);
+}
+function concat$1(parts) {
+	let n = 0;
+	for (const p of parts) n += p.length;
+	const out = new Uint8Array(n);
+	n = 0;
+	for (const p of parts) {
+		out.set(p, n);
+		n += p.length;
+	}
+	return out;
 }
 const VIRTIO_F_VERSION_1 = 1n << 32n;
 const VIRTQ_DESC_F_NEXT = 1;
@@ -22216,6 +22914,7 @@ var Kernel = class Kernel {
 	wallClock = () => Date.now();
 	onSnapshot;
 	cpus = 1;
+	cpuLimit;
 	secondaries = [];
 	jitMirrors = [];
 	conRing = null;
@@ -22240,6 +22939,8 @@ var Kernel = class Kernel {
 			this.conRing?.close();
 			this.profiler?.stop();
 			this.result = res;
+			for (const task of [...this.resumers.keys()]) dropStack(this.resumers, task);
+			this.wake();
 			const w = this.snapshotWaiter;
 			this.snapshotWaiter = null;
 			w?.reject(/* @__PURE__ */ new Error(`snapshot: the kernel ended before its consistent point (${res.reason})`));
@@ -22258,13 +22959,29 @@ var Kernel = class Kernel {
 		this.block = new BlockHost(this, opts.disks ?? []);
 		const smp = WebAssembly.Module.imports(opts.module).some((i) => i.module === "unkernel" && i.name === "wasm_cpu_start");
 		const cpus = Math.max(1, Math.floor(opts.cpus ?? 1));
-		if (cpus > 1 && !smp) this.log(`[host] this kernel is not SMP: ${cpus} CPUs asked, it runs on one`);
-		else if (cpus > 1 && !opts.spawnCpu) this.log("[host] this platform cannot start CPU threads: the SMP kernel runs on one CPU");
-		else if (smp) {
+		let limit;
+		if (cpus > 1 && !smp) {
+			const patched = WebAssembly.Module.customSections(opts.module, SMP_PATCH_SECTION).length > 0;
+			limit = patched ? "module-not-smp" : "kernel-not-smp";
+			this.log(`[host] this kernel is not SMP: ${cpus} CPUs asked, it runs on one` + (patched ? " (its bundle carries the SMP kernel: compile it with loadKernelModule(source, { smp: true }))" : ""));
+		} else if (cpus > 1 && !opts.spawnCpu) {
+			limit = "unsupported";
+			this.log("[host] this platform cannot start CPU threads: the SMP kernel runs on one CPU");
+		} else if (smp) {
 			const why = cpus > 1 ? opts.whyNoCpus?.() : void 0;
-			if (why) this.log(`[host] cannot start CPU threads here (${why}): the SMP kernel runs on one CPU`);
-			else this.cpus = cpus;
+			if (why) {
+				limit = why.reason;
+				this.log(`[host] cannot start CPU threads here (${why.message}): the SMP kernel runs on one CPU`);
+			} else if (cpus > 16) {
+				limit = "max";
+				this.cpus = 16;
+				this.log(`[host] ${cpus} CPUs asked: the SMP kernel runs on at most 16`);
+			} else this.cpus = cpus;
 		}
+		if (limit) this.cpuLimit = {
+			requested: cpus,
+			reason: limit
+		};
 		if (this.cpus > 1) this.initConsoleRing();
 		this.jit = new JitHost({
 			enabled: opts.jit,
@@ -22577,7 +23294,6 @@ var Kernel = class Kernel {
 			kind: res.kind ?? "stopped",
 			error: res.error
 		});
-		this.wake();
 	}
 	sendInput(data) {
 		const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
@@ -22804,7 +23520,7 @@ var Kernel = class Kernel {
 		this.heldDurable = null;
 		this.stop({ reason: "stopped after a snapshot" });
 		w.resolve(snap);
-		return never();
+		return stackDropped();
 	}
 	#leaveHold(heldAt) {
 		this.snapshotHeld = false;
@@ -22841,7 +23557,7 @@ var Kernel = class Kernel {
 			},
 			wasm_snapshot_point: new WebAssembly.Suspending((result, blocker, freeMap, freeBits) => k.snapshotPoint(result, blocker, freeMap, freeBits)),
 			wasm_switch_to: new WebAssembly.Suspending((prev, next, isNew, prevDead) => {
-				if (k.result) return never();
+				if (k.result) return stackDropped();
 				k.stats.switches++;
 				const parked = prevDead ? stackDropped() : new Promise((r) => k.resumers.set(prev, r));
 				if (isNew) {
@@ -23020,449 +23736,6 @@ var Kernel = class Kernel {
 		return this.exited;
 	}
 };
-function decodeRemap(r) {
-	const map = () => {
-		const n = r.uleb();
-		const m = new Int32Array(n);
-		let prev = -1;
-		for (let i = 0; i < n; i++) m[i] = prev = prev + 1 + r.zig();
-		return m;
-	};
-	const funcs = map(), globals = map(), types = map();
-	const nd = r.uleb();
-	const data = new Float64Array(nd * 3);
-	let at = 0;
-	for (let i = 0; i < nd; i++) {
-		data[i * 3] = at += r.uleb();
-		data[i * 3 + 1] = at += r.uleb();
-		data[i * 3 + 2] = r.zig();
-	}
-	return {
-		funcs,
-		globals,
-		types,
-		data
-	};
-}
-var Out = class {
-	buf;
-	n = 0;
-	constructor(size) {
-		this.buf = new Uint8Array(size);
-	}
-	grow(k) {
-		if (this.n + k <= this.buf.length) return;
-		const b = new Uint8Array(Math.max(this.buf.length * 2, this.n + k));
-		b.set(this.buf.subarray(0, this.n));
-		this.buf = b;
-	}
-	bytes(u8) {
-		this.grow(u8.length);
-		this.buf.set(u8, this.n);
-		this.n += u8.length;
-	}
-	uleb(v) {
-		this.grow(10);
-		do {
-			let b = v % 128;
-			v = Math.floor(v / 128);
-			if (v) b |= 128;
-			this.buf[this.n++] = b;
-		} while (v);
-	}
-	sleb(v) {
-		this.grow(11);
-		if (typeof v === "number") for (;;) {
-			const b = (v % 128 + 128) % 128;
-			v = (v - b) / 128;
-			if (v === 0 && !(b & 64) || v === -1 && b & 64) {
-				this.buf[this.n++] = b;
-				return;
-			}
-			this.buf[this.n++] = b | 128;
-		}
-		for (;;) {
-			const b = Number(v & 127n);
-			v >>= 7n;
-			if (v === 0n && !(b & 64) || v === -1n && b & 64) {
-				this.buf[this.n++] = b;
-				return;
-			}
-			this.buf[this.n++] = b | 128;
-		}
-	}
-};
-function moduleSections(w) {
-	let p = 8;
-	const out = [];
-	while (p < w.length) {
-		const start = p, id = w[p++];
-		let size = 0, s = 1, c;
-		do {
-			c = w[p++];
-			size += (c & 127) * s;
-			s *= 128;
-		} while (c & 128);
-		out.push([
-			id,
-			start,
-			p,
-			p + size
-		]);
-		p += size;
-	}
-	return out;
-}
-function walkBody(w, p, end, imm) {
-	const uleb = () => {
-		let v = 0, s = 1, c;
-		do {
-			c = w[p++];
-			v += (c & 127) * s;
-			s *= 128;
-		} while (c & 128);
-		return v;
-	};
-	const sleb = () => {
-		const s0 = p;
-		let v = 0, mul = 1, c;
-		do {
-			c = w[p++];
-			if (p - s0 > 7) {
-				p = s0;
-				let b = 0n, sh = 0n;
-				do {
-					c = w[p++];
-					b |= BigInt(c & 127) << sh;
-					sh += 7n;
-				} while (c & 128);
-				if (c & 64) b -= 1n << sh;
-				return b;
-			}
-			v += (c & 127) * mul;
-			mul *= 128;
-		} while (c & 128);
-		if (c & 64) v -= mul;
-		return v;
-	};
-	const memarg = () => {
-		if (uleb() & 64) uleb();
-		const s = p;
-		imm("offset", uleb(), s, p);
-	};
-	const blocktype = () => {
-		const b = w[p];
-		if (b === 64 || b >= 111 && b <= 127) {
-			p++;
-			return;
-		}
-		const s = p;
-		imm("blocktype", Number(sleb()), s, p);
-	};
-	const nl = uleb();
-	for (let i = 0; i < nl; i++) {
-		uleb();
-		p++;
-	}
-	while (p < end) {
-		const op = w[p++];
-		if (op <= 1 || op === 5 || op === 11 || op === 15 || op === 26 || op === 27 || op >= 69 && op <= 196 || op === 209) continue;
-		switch (op) {
-			case 2:
-			case 3:
-			case 4:
-				blocktype();
-				break;
-			case 12:
-			case 13:
-			case 32:
-			case 33:
-			case 34:
-			case 37:
-			case 38:
-				uleb();
-				break;
-			case 14: {
-				const n = uleb();
-				for (let i = 0; i <= n; i++) uleb();
-				break;
-			}
-			case 16:
-			case 18:
-			case 210: {
-				const s = p;
-				imm("func", uleb(), s, p);
-				break;
-			}
-			case 17:
-			case 19: {
-				const s = p;
-				imm("type", uleb(), s, p);
-				uleb();
-				break;
-			}
-			case 28: {
-				const n = uleb();
-				p += n;
-				break;
-			}
-			case 35:
-			case 36: {
-				const s = p;
-				imm("global", uleb(), s, p);
-				break;
-			}
-			case 63:
-			case 64:
-				uleb();
-				break;
-			case 65: {
-				const s = p;
-				imm("const32", sleb(), s, p);
-				break;
-			}
-			case 66: {
-				const s = p;
-				imm("const64", sleb(), s, p);
-				break;
-			}
-			case 67:
-				p += 4;
-				break;
-			case 68:
-				p += 8;
-				break;
-			case 208:
-				p++;
-				break;
-			case 252: {
-				const sub = uleb();
-				if (sub <= 7) break;
-				if (sub === 9 || sub === 11 || sub === 13 || sub === 15 || sub === 16 || sub === 17) uleb();
-				else if (sub === 8 || sub === 10 || sub === 12 || sub === 14) {
-					uleb();
-					uleb();
-				} else throw new Error(`kremap: unknown opcode 0xfc ${sub}`);
-				break;
-			}
-			case 254:
-				if (uleb() === 3) p++;
-				else memarg();
-				break;
-			default:
-				if (op >= 40 && op <= 62) {
-					memarg();
-					break;
-				}
-				throw new Error(`kremap: unknown opcode 0x${op.toString(16)} at ${p - 1}`);
-		}
-	}
-}
-function mapData(data, v) {
-	let lo = 0, hi = data.length / 3 - 1;
-	while (lo <= hi) {
-		const mid = lo + hi >> 1;
-		if (v < data[mid * 3]) hi = mid - 1;
-		else if (v >= data[mid * 3 + 1]) lo = mid + 1;
-		else return v + data[mid * 3 + 2];
-	}
-	return v;
-}
-function applyRemap(base, m) {
-	const code = moduleSections(base).find((s) => s[0] === 10);
-	if (!code) return base;
-	let p = code[2];
-	const uleb = () => {
-		let v = 0, s = 1, c;
-		do {
-			c = base[p++];
-			v += (c & 127) * s;
-			s *= 128;
-		} while (c & 128);
-		return v;
-	};
-	const n = uleb();
-	const body = new Out(code[3] - code[2] + 65536);
-	body.uleb(n);
-	const fn = new Out(65536);
-	const hasData = m.data.length > 0;
-	const map = (t, v) => v < t.length ? t[v] : v;
-	for (let i = 0; i < n; i++) {
-		const size = uleb(), start = p, end = p + size;
-		fn.n = 0;
-		let last = start;
-		walkBody(base, start, end, (kind, v, s, e) => {
-			let nv;
-			switch (kind) {
-				case "func":
-					nv = map(m.funcs, v);
-					break;
-				case "global":
-					nv = map(m.globals, v);
-					break;
-				case "type":
-				case "blocktype":
-					nv = map(m.types, v);
-					break;
-				case "offset":
-					if (!hasData) return;
-					nv = mapData(m.data, v);
-					break;
-				default:
-					if (!hasData || typeof v !== "number" || v <= 0 || v > 4294967295) return;
-					nv = mapData(m.data, v);
-			}
-			if (nv === v) return;
-			fn.bytes(base.subarray(last, s));
-			if (kind === "const32" || kind === "const64" || kind === "blocktype") fn.sleb(nv);
-			else fn.uleb(nv);
-			last = e;
-		});
-		fn.bytes(base.subarray(last, end));
-		body.uleb(fn.n);
-		body.bytes(fn.buf.subarray(0, fn.n));
-		p = end;
-	}
-	const out = new Out(base.length + body.n - (code[3] - code[2]) + 16);
-	out.bytes(base.subarray(0, code[1]));
-	out.uleb(10);
-	out.uleb(body.n);
-	out.bytes(body.buf.subarray(0, body.n));
-	out.bytes(base.subarray(code[3]));
-	return out.buf.subarray(0, out.n);
-}
-var Reader = class {
-	p = 0;
-	u8;
-	constructor(u8) {
-		this.u8 = u8;
-	}
-	uleb() {
-		let v = 0, s = 1, c;
-		do {
-			if (this.p >= this.u8.length) throw new Error("kernel patch: truncated");
-			c = this.u8[this.p++];
-			v += (c & 127) * s;
-			s *= 128;
-		} while (c & 128);
-		return v;
-	}
-	zig() {
-		const v = this.uleb();
-		return v % 2 ? -(v + 1) / 2 : v / 2;
-	}
-	take(n) {
-		if (this.p + n > this.u8.length) throw new Error("kernel patch: truncated");
-		const r = this.u8.subarray(this.p, this.p + n);
-		this.p += n;
-		return r;
-	}
-};
-function header(r) {
-	const magic = r.take(4);
-	if (magic[0] !== 75 || magic[1] !== 87 || magic[2] !== 80 || magic[3] !== 49) throw new Error("kernel patch: not a KWP1 patch");
-	return {
-		remap: !!(r.uleb() & 1),
-		baseLength: r.uleb(),
-		targetLength: r.uleb(),
-		baseSha256: r.take(32),
-		targetSha256: r.take(32)
-	};
-}
-async function applyKernelPatch(base, patch, { verify = true } = {}) {
-	const r = new Reader(patch);
-	const h = header(r);
-	if (base.length !== h.baseLength) throw new Error(`kernel patch: the base is ${base.length} bytes, the patch wants ${h.baseLength}`);
-	const subtle = verify ? globalThis.crypto?.subtle : void 0;
-	if (subtle && !equal(new Uint8Array(await subtle.digest("SHA-256", base)), h.baseSha256)) throw new Error("kernel patch: the base module is not the one the patch was made for");
-	let src = base;
-	if (h.remap) src = applyRemap(base, decodeRemap(r));
-	const n = r.uleb();
-	const ctrl = new Float64Array(n * 3);
-	for (let i = 0; i < n; i++) {
-		ctrl[i * 3] = r.uleb();
-		ctrl[i * 3 + 1] = r.uleb();
-		ctrl[i * 3 + 2] = r.zig();
-	}
-	let addTotal = 0;
-	for (let i = 0; i < n; i++) addTotal += ctrl[i * 3];
-	const diff = new Uint8Array(addTotal);
-	for (let i = 0; i < addTotal;) {
-		i += r.uleb();
-		const lit = r.uleb();
-		if (i + lit > addTotal) throw new Error("kernel patch: corrupt difference bytes");
-		diff.set(r.take(lit), i);
-		i += lit;
-	}
-	const extra = r.u8.subarray(r.p);
-	const out = new Uint8Array(h.targetLength);
-	let o = 0, op = 0, dp = 0, ep = 0;
-	for (let i = 0; i < n; i++) {
-		const add = ctrl[i * 3], copy = ctrl[i * 3 + 1], seek = ctrl[i * 3 + 2];
-		if (o + add + copy > out.length || op < 0 || op + add > src.length) throw new Error("kernel patch: corrupt control");
-		for (let k = 0; k < add; k++) out[o + k] = src[op + k] + diff[dp + k];
-		o += add;
-		op += add;
-		dp += add;
-		out.set(extra.subarray(ep, ep + copy), o);
-		o += copy;
-		ep += copy;
-		op += seek;
-	}
-	if (o !== out.length) throw new Error("kernel patch: short output");
-	if (subtle && !equal(new Uint8Array(await subtle.digest("SHA-256", out)), h.targetSha256)) throw new Error("kernel patch: the result does not match the patch's hash");
-	return out;
-}
-function equal(a, b) {
-	if (a.length !== b.length) return false;
-	for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-	return true;
-}
-const BUNDLE_PREFIX = "unkernel.";
-function customName(w, payload, end) {
-	let p = payload, n = 0, s = 1, c;
-	do {
-		c = w[p++];
-		n += (c & 127) * s;
-		s *= 128;
-	} while (c & 128);
-	if (p + n > end) throw new Error("kernel bundle: bad custom section");
-	let name = "";
-	for (let i = 0; i < n; i++) name += String.fromCharCode(w[p + i]);
-	return [name, p + n];
-}
-async function smpKernelFromBundle(bundle, opts) {
-	const secs = moduleSections(bundle);
-	let patch;
-	const kernel = [bundle.subarray(0, 8)], extra = [];
-	for (const [id, start, payload, end] of secs) {
-		if (id === 0) {
-			const [n, data] = customName(bundle, payload, end);
-			if (n === "unkernel.kernel.smp.kwpatch") {
-				patch = bundle.subarray(data, end);
-				continue;
-			}
-			if (n.startsWith(BUNDLE_PREFIX)) {
-				extra.push(bundle.subarray(start, end));
-				continue;
-			}
-		}
-		kernel.push(bundle.subarray(start, end));
-	}
-	if (!patch) return void 0;
-	return concat([await applyKernelPatch(concat(kernel), patch, opts), ...extra]);
-}
-function concat(parts) {
-	let n = 0;
-	for (const p of parts) n += p.length;
-	const out = new Uint8Array(n);
-	n = 0;
-	for (const p of parts) {
-		out.set(p, n);
-		n += p.length;
-	}
-	return out;
-}
 var BootError = class extends Error {
 	stage;
 	constructor(stage, message, options) {
@@ -25558,7 +25831,7 @@ const REASONS = {
 	503: "Service Unavailable"
 };
 const enc$2 = new TextEncoder();
-const latin1 = new TextDecoder("latin1");
+const latin1$1 = new TextDecoder("latin1");
 const ipStr = (ip) => `${ip >>> 24}.${ip >>> 16 & 255}.${ip >>> 8 & 255}.${ip & 255}`;
 const normName = (s) => s.toLowerCase().replace(/\.$/, "");
 function refused(ev, why) {
@@ -25783,7 +26056,7 @@ function fetchRoutes(inner, routes, opts = {}) {
 		return {
 			write(u8) {
 				if (dead || closing) return;
-				text += latin1.decode(u8);
+				text += latin1$1.decode(u8);
 				parse();
 				schedule();
 			},
@@ -28517,11 +28790,11 @@ async function createKernelInWorker(platform, opts, progress, gpu, mounts = [], 
 		vm.abandon(e?.message ?? String(e));
 		throw e;
 	}
-	if (signal) {
-		const onAbort = () => endpoint.post({ t: "abort" });
-		signal.addEventListener("abort", onAbort, { once: true });
-		vm.exited.then(() => signal.removeEventListener("abort", onAbort));
-	}
+	const onAbort = () => endpoint.post({ t: "abort" });
+	if (signal?.aborted) onAbort();
+	else signal?.addEventListener("abort", onAbort, { once: true });
+	const unwatch = () => signal?.removeEventListener("abort", onAbort);
+	vm.started.then(unwatch, unwatch);
 	try {
 		endpoint.post({
 			t: "boot",
@@ -28552,6 +28825,13 @@ async function createKernelInWorker(platform, opts, progress, gpu, mounts = [], 
 	}
 	if (tailscale) vm.attachTailscale(tailscale, opts.net.tailscale?.guestAddress !== false);
 	await vm.started;
+	if (signal?.aborted) {
+		vm.stop({
+			code: 130,
+			reason: "aborted"
+		});
+		throw new BootError("boot", "aborted", { cause: signal.reason });
+	}
 	return vm;
 }
 function attachSerialBackends(host, list, log) {
@@ -28778,6 +29058,7 @@ var KernelInstance = class {
 			...k.stats,
 			uptimeMs: k.bootTime ? performance.now() - k.bootTime : 0,
 			cpus: k.cpus,
+			cpuLimit: k.cpuLimit && { ...k.cpuLimit },
 			compileMs: this.#compileMs,
 			block: { ...k.block.stats },
 			jit: k.jitStatsAll(),
@@ -28897,6 +29178,7 @@ async function createKernelOn(platform, opts = {}) {
 	if (opts.worker) {
 		checkWorkerOptions(platform, opts);
 		const vm = await createKernelInWorker(platform, opts, progress, glPrep?.gpu, mounts, cameraStore);
+		if (opts.distro !== void 0 && vm.vsock) watchDefaultUser(vm.vsock, opts.log ?? ((m) => console.error(m)));
 		if (vm.serial) attachSerialBackends(vm.serial, typeof opts.serial === "object" ? opts.serial.attach : void 0, opts.log ?? ((m) => console.error(m)));
 		if (vm.bluetooth && typeof opts.bluetooth === "object" && opts.bluetooth.attach) attachBluetoothController(vm.bluetooth, opts.bluetooth.attach, opts.log ?? ((m) => console.error(m)));
 		if (vm.usb) attachUsbBackends(vm.usb, typeof opts.usb === "object" ? opts.usb.attach : void 0, opts.log ?? ((m) => console.error(m)));
@@ -29067,6 +29349,7 @@ async function createKernelOn(platform, opts = {}) {
 	}
 	instance.attachTailscale(tailscale);
 	if (vsock) instance.attachVsock(vsock);
+	if (vsock && distro) watchDefaultUser(vsock, log);
 	instance.attachSerial(serialHost);
 	if (serialHost) attachSerialBackends(serialHost, serialOpt?.attach, log);
 	instance.attachBluetooth(btHost);
@@ -29093,8 +29376,18 @@ async function createKernelOn(platform, opts = {}) {
 		throw new BootError("boot", `snapshot: host file systems: ${e.message}`, { cause: e });
 	}
 	const booting = kernel.boot();
+	let onAbort;
+	const aborted = signal && new Promise((resolve) => {
+		onAbort = resolve;
+		if (signal.aborted) onAbort();
+		else signal.addEventListener("abort", onAbort, { once: true });
+	});
 	try {
-		await Promise.race([startedP, booting]);
+		await Promise.race(aborted ? [
+			startedP,
+			booting,
+			aborted
+		] : [startedP, booting]);
 	} catch (e) {
 		const err = e;
 		instance.stop({
@@ -29102,8 +29395,17 @@ async function createKernelOn(platform, opts = {}) {
 			reason: err.message
 		});
 		throw new BootError(err.name === "MemoryAllocationError" ? "memory" : "boot", err.message, { cause: e });
+	} finally {
+		if (onAbort) signal.removeEventListener("abort", onAbort);
 	}
 	booting.catch(() => {});
+	if (signal?.aborted) {
+		instance.stop({
+			code: 130,
+			reason: "aborted"
+		});
+		throw new BootError("boot", "aborted", { cause: signal.reason });
+	}
 	if (opts.restore) kernel.gpu?.displayChanged(true);
 	instance.startMounts(rest);
 	instance.startCommands(commands);
@@ -29115,17 +29417,6 @@ async function createKernelOn(platform, opts = {}) {
 	instance.attachGl(startGl(glPrep, vsock, log));
 	instance.attachVk(startVk(vkPrep, vsock, log));
 	instance.attachVa(startVa(vaPrep, vsock, log, glPrep?.gpu, cameraStore));
-	if (signal) {
-		const onAbort = () => instance.stop({
-			code: 130,
-			reason: "aborted"
-		});
-		if (signal.aborted) onAbort();
-		else {
-			signal.addEventListener("abort", onAbort, { once: true });
-			instance.exited.then(() => signal.removeEventListener("abort", onAbort));
-		}
-	}
 	return instance;
 }
 function loadTailscale() {
@@ -29134,6 +29425,347 @@ function loadTailscale() {
 async function createTailscaleClient(opts) {
 	const { TailscaleClient } = await loadTailscale();
 	return new TailscaleClient(opts);
+}
+const DEFAULT_SNIFF = {
+	443: "tls",
+	80: "http"
+};
+const MAX_BYTES = 32768;
+const TIMEOUT_MS = 1e4;
+const MAX_NAMES = 4096;
+const MAX_RECORD = 18432;
+const latin1 = new TextDecoder("latin1");
+const HOSTNAME = /^[a-z0-9_-]+(\.[a-z0-9_-]+)*$/;
+function normHost(s) {
+	const n = s.toLowerCase().replace(/\.$/, "");
+	return n.length <= 253 && HOSTNAME.test(n) ? n : void 0;
+}
+function concat(parts, total) {
+	if (parts.length === 1) return parts[0];
+	const b = new Uint8Array(total);
+	let o = 0;
+	for (const p of parts) {
+		b.set(p, o);
+		o += p.length;
+	}
+	return b;
+}
+function clientHelloName(h) {
+	const u16 = (i) => h[i] << 8 | h[i + 1];
+	let p = 34;
+	if (p + 1 > h.length) return;
+	p += 1 + h[p];
+	if (p + 2 > h.length) return;
+	p += 2 + u16(p);
+	if (p + 1 > h.length) return;
+	p += 1 + h[p];
+	if (p + 2 > h.length) return;
+	const end = Math.min(h.length, p + 2 + u16(p));
+	p += 2;
+	while (p + 4 <= end) {
+		const type = u16(p), len = u16(p + 2);
+		p += 4;
+		if (p + len > end) return;
+		if (type === 0) {
+			if (len < 2) return;
+			const listEnd = Math.min(p + len, p + 2 + u16(p));
+			for (let q = p + 2; q + 3 <= listEnd;) {
+				const nameType = h[q], n = u16(q + 1);
+				q += 3;
+				if (q + n > listEnd) return;
+				if (nameType === 0) return normHost(latin1.decode(h.subarray(q, q + n)));
+				q += n;
+			}
+			return;
+		}
+		p += len;
+	}
+}
+function sniffTls(b) {
+	const parts = [];
+	let have = 0, off = 0, other = false;
+	while (off < b.length) {
+		const avail = b.length - off;
+		const len = avail >= 5 ? b[off + 3] << 8 | b[off + 4] : -1;
+		if (b[off] !== 22 || avail > 1 && b[off + 1] !== 3 || len === 0 || len > MAX_RECORD) {
+			if (!off) return {};
+			other = true;
+			break;
+		}
+		if (len < 0) break;
+		const body = b.subarray(off + 5, Math.min(off + 5 + len, b.length));
+		parts.push(body);
+		have += body.length;
+		off += 5 + len;
+	}
+	const more = other ? { protocol: "tls" } : void 0;
+	if (have < 4) return more;
+	const hs = concat(parts, have);
+	if (hs[0] !== 1) return { protocol: "tls" };
+	const msgLen = hs[1] << 16 | hs[2] << 8 | hs[3];
+	if (have < 4 + msgLen) return more;
+	return {
+		protocol: "tls",
+		name: clientHelloName(hs.subarray(4, 4 + msgLen))
+	};
+}
+const REQUEST_LINE = /^[A-Z]{1,20} \S+ HTTP\/1\.[01]$/;
+const REQUEST_PREFIX = /^[A-Z]{0,20}(?: \S*(?: \S*)?)?\r?$/;
+function sniffHttp(b) {
+	const text = latin1.decode(b);
+	const lines = text.split("\n");
+	const complete = lines.length - 1;
+	if (!complete) return REQUEST_PREFIX.test(text) ? void 0 : {};
+	if (!REQUEST_LINE.test(lines[0].replace(/\r$/, ""))) return {};
+	for (let i = 1; i < complete; i++) {
+		const line = lines[i].replace(/\r$/, "");
+		if (!line) return { protocol: "http" };
+		const m = /^host:[ \t]*(.*?)[ \t]*$/i.exec(line);
+		if (!m) continue;
+		const v = m[1];
+		return {
+			protocol: "http",
+			name: normHost(v.startsWith("[") ? v.slice(1, v.indexOf("]")) : v.replace(/:\d*$/, ""))
+		};
+	}
+}
+function policyBackend(inner, policy, opts = {}) {
+	const log = opts.log;
+	const sniffPorts = opts.sniff ?? DEFAULT_SNIFF;
+	const maxBytes = opts.maxBytes ?? MAX_BYTES;
+	const timeoutMs = opts.timeoutMs ?? TIMEOUT_MS;
+	const byName = opts.connectByName ?? false;
+	const names = /* @__PURE__ */ new Map();
+	const waiting = /* @__PURE__ */ new Set();
+	const innerUdp = inner.udp?.bind(inner);
+	const innerPing = inner.ping?.bind(inner);
+	const describe = (i) => `${i.transport} ${i.host}:${i.port}${i.name ? ` (${i.name})` : ""}`;
+	function ask(info) {
+		return new Promise((res) => res(policy({ ...info }))).catch((e) => {
+			log?.(`[net] policy for ${describe(info)} failed: ${e?.message ?? e}`);
+			return false;
+		});
+	}
+	function target(info, v) {
+		if (v === false) return null;
+		const host = byName && info.name ? info.name : info.host;
+		if (v && typeof v === "object") return {
+			host: v.host ?? host,
+			port: v.port ?? info.port
+		};
+		return {
+			host,
+			port: info.port
+		};
+	}
+	const refusedError = () => Object.assign(/* @__PURE__ */ new Error("connection refused by policy"), { code: "ECONNREFUSED" });
+	function gated(addr, ev, proto) {
+		const early = proto !== void 0;
+		const info = {
+			transport: "tcp",
+			host: addr.host,
+			port: addr.port
+		};
+		const dnsName = names.get(addr.host);
+		if (dnsName) info.dnsName = dnsName;
+		let state = early ? "sniff" : "wait";
+		let held = [], heldBytes = 0;
+		let ended = false, paused = false;
+		let conn = null;
+		let timer;
+		const kill = () => {
+			state = "dead";
+			clearTimeout(timer);
+			waiting.delete(abort);
+			held = [];
+			heldBytes = 0;
+		};
+		const abort = () => {
+			if (state === "dead") return;
+			const c = conn;
+			kill();
+			c?.destroy();
+			ev.onClose(/* @__PURE__ */ new Error("backend closed"));
+		};
+		waiting.add(abort);
+		function sniff(final) {
+			const b = concat(held, heldBytes);
+			const s = proto === "tls" ? sniffTls(b.subarray(0, maxBytes)) : sniffHttp(b.subarray(0, maxBytes));
+			if (s || !(final || heldBytes >= maxBytes)) return s;
+			return heldBytes ? { protocol: proto } : {};
+		}
+		function decide(s) {
+			state = "wait";
+			clearTimeout(timer);
+			if (s.protocol) info.protocol = s.protocol;
+			if (s.name) info.name = s.name;
+			ask(info).then((v) => {
+				if (state === "dead") return;
+				const t = target(info, v);
+				if (!t) {
+					kill();
+					ev.onClose(refusedError());
+					return;
+				}
+				connectInner(t);
+			});
+		}
+		function connectInner(t) {
+			let up = false;
+			const c = inner.connect(t, {
+				onConnect: () => {
+					up = true;
+					if (conn && state === "wait") opened();
+				},
+				onData: (u8) => {
+					if (state === "open") ev.onData(u8);
+				},
+				onEnd: () => {
+					if (state === "open") ev.onEnd();
+				},
+				onDrain: () => {
+					if (state === "open") ev.onDrain();
+				},
+				onClose: (err) => {
+					if (state === "dead") return;
+					const wasOpen = state === "open";
+					kill();
+					ev.onClose(!wasOpen && early && !err ? /* @__PURE__ */ new Error("connection refused") : err);
+				}
+			});
+			if (state === "dead") return;
+			conn = c;
+			if (up) opened();
+		}
+		function opened() {
+			state = "open";
+			waiting.delete(abort);
+			const c = conn;
+			if (paused) c.pause();
+			const replay = held, had = heldBytes;
+			held = [];
+			heldBytes = 0;
+			for (const b of replay) {
+				if (state !== "open") return;
+				c.write(b);
+			}
+			if (state !== "open") return;
+			if (ended) c.end();
+			if (!early) ev.onConnect();
+			else if (had) ev.onDrain();
+		}
+		if (early) {
+			queueMicrotask(() => {
+				if (state !== "dead") ev.onConnect();
+			});
+			timer = setTimeout(() => {
+				if (state === "sniff") decide(sniff(true));
+			}, timeoutMs);
+		} else decide({});
+		return {
+			write(u8) {
+				if (state === "dead") return;
+				if (state === "open") return conn.write(u8);
+				held.push(u8.slice());
+				heldBytes += u8.length;
+				if (state !== "sniff") return;
+				const s = sniff(false);
+				if (s) decide(s);
+			},
+			end() {
+				if (state === "dead") return;
+				if (state === "open") return conn.end();
+				ended = true;
+				if (state === "sniff") decide(sniff(true));
+			},
+			destroy() {
+				if (state === "dead") return;
+				const c = conn;
+				kill();
+				c?.destroy();
+			},
+			pause() {
+				paused = true;
+				if (state === "open") conn.pause();
+			},
+			resume() {
+				paused = false;
+				if (state === "open") conn.resume();
+			},
+			get buffered() {
+				return heldBytes + (state === "open" ? conn.buffered : 0);
+			}
+		};
+	}
+	return {
+		connect(addr, ev) {
+			return gated(addr, ev, sniffPorts[addr.port]);
+		},
+		...innerUdp && { udp(addr, ev) {
+			const info = {
+				transport: "udp",
+				host: addr.host,
+				port: addr.port
+			};
+			const dnsName = names.get(addr.host);
+			if (dnsName) info.dnsName = dnsName;
+			let sock = null, dead = false;
+			const queue = [];
+			const finish = (err) => {
+				if (dead) return;
+				dead = true;
+				waiting.delete(abort);
+				ev.onClose(err);
+			};
+			const abort = () => finish(/* @__PURE__ */ new Error("backend closed"));
+			waiting.add(abort);
+			ask(info).then((v) => {
+				if (dead) return;
+				const t = target(info, v);
+				if (!t) return finish(refusedError());
+				waiting.delete(abort);
+				const s = innerUdp(t, {
+					onMessage: (d) => {
+						if (!dead) ev.onMessage(d);
+					},
+					onClose: finish
+				});
+				if (dead) return;
+				sock = s;
+				for (const d of queue.splice(0)) s.send(d);
+			});
+			return {
+				send(data) {
+					if (dead) return;
+					if (sock) sock.send(data);
+					else if (queue.length < 64) queue.push(data);
+				},
+				close() {
+					if (dead) return;
+					dead = true;
+					waiting.delete(abort);
+					sock?.close();
+				}
+			};
+		} },
+		lookup(name) {
+			return inner.lookup(name).then((ips) => {
+				const n = normHost(name);
+				if (n) for (const ip of ips) {
+					if (ip === n) continue;
+					names.delete(ip);
+					names.set(ip, n);
+					if (names.size > MAX_NAMES) names.delete(names.keys().next().value);
+				}
+				return ips;
+			});
+		},
+		...innerPing && { ping: innerPing },
+		close() {
+			for (const abort of [...waiting]) abort();
+			inner.close?.();
+		}
+	};
 }
 const KSTAMP = /^\[ *(\d+\.\d+)\]/;
 const KMAYBE = /^\[ *(\d+(\.\d*)?)?$/;
@@ -31665,14 +32297,16 @@ function serveWasiProgramsWith(vsock, opts) {
 	const listener = vsock.listen(port, (conn) => {
 		accept(conn, ctx).catch((e) => log(`[wasi] ${errorText(e)}`));
 	});
+	const close = () => {
+		listener.close();
+		pool.close();
+	};
+	listener.accept().then(close);
 	return {
 		port,
 		shared,
 		stats,
-		close: () => {
-			listener.close();
-			pool.close();
-		}
+		close
 	};
 }
 const CLOCK_BEST_NS = 10000000000n;
@@ -37278,4 +37912,4 @@ async function loadVkShader(wasm) {
 		return r;
 	} };
 }
-export { ABS_MAX, ABS_X, ABS_Y, ANSI, ATT_MTU, BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, BT_RX_WINDOW, BT_TX_WINDOW, BU, BaseDisk, BluetoothDevice, BluetoothHost, BootError, CAMERA_CODECS, CAMERA_FOURCC_H264, CAMERA_FOURCC_I420, CAMERA_FOURCC_NV12, CAMERA_FOURCC_YUYV, CAMERA_MAX_FRAME_BYTES, CAPTURE_MAX_S, CAPTURE_TARGET_S, CHUNK_CLOCK, CHUNK_QUEUE_BYTES, CHUNK_QUEUE_MAX, CMD_PORT, CameraChunkQueue, CameraFrameStore, CameraFramesReader, CameraFramesWriter, CameraHost, ChunkGate, ChunkRingReader, ChunkRingWriter, CommandError, Conn, ConsoleRouter, CowDisk, DEFAULT_DISPLAY_SIZE, DEVICE_SPEC_VERSION, DOM_CODE_TO_LINUX, DRM_FORMATS, DT, Deframer, DiskInUseError, DisplayHost, DistroDisk, EV_ABS, EV_KEY, EV_REL, EV_SYN, FAKE_LOOPBACK_CHAR, FAKE_LOOPBACK_SERVICE, FOURCC_XRGB8888, FS_DEFAULT_OWNER, F_DISCARD, F_FLUSH, F_RO, F_WRITE_ZEROES, FakeGattCentral, FakeSerialBackend, FakeUsbBackend, FlushTracker, FsError, GATT_PROP_BROADCAST, GATT_PROP_EXTENDED, GATT_PROP_INDICATE, GATT_PROP_NOTIFY, GATT_PROP_READ, GATT_PROP_SIGNED_WRITE, GATT_PROP_WRITE, GATT_PROP_WRITE_NO_RESPONSE, GL_FORWARDER, GL_PORT, GattError, GlHost, H264Pattern, H264_PROFILES, H4Framer, H4StreamController, HOLD_CLOCK_LAG_MS, HTTP_MAX_HEADER_BYTES, HttpBase, IMPORTANT, INPUT_KEYBOARD, INPUT_MOUSE, INPUT_TABLET, IRQ_BT, IRQ_SERIAL, IRQ_SYNC, IRQ_USB, InputHost, JitHost, KSTAMP, KWSPARSE_MAGIC, Kernel, KernelInstance, MUX, MemoryFs, MountError, NetStack, OPFS_EXTENT, OpfsDisk, PROFILE_ANON, PROFILE_UNKNOWN, PtyError, REL_WHEEL, REL_X, REL_Y, RemoteTunnel, SCAN_REPEAT_MS, SERIAL_MAX_PORTS, SHM_PAGE_SIZE, SNAPSHOT_COMMIT_TIMEOUT_MS, SOUND_FORMAT_S16_LE, SOUND_FORMAT_U8, SS, SerialDevice, SerialHost, ShmClient, ShmDevice, ShmError, ShmInPlace, ShmShareServer, SnapshotCommitError, SoundHost, SoundInQueue, SoundInRingReader, SoundInRingWriter, SoundRingReader, SoundRingWriter, SparseBase, StreamHost, TTY_DETACH_TIMEOUT, TTY_FEATURE_CONNECT, TTY_FEATURE_DETACH, TTY_FEATURE_PIPES, TTY_FEATURE_USER, TTY_PORT, TTY_SIGNALS, TTY_VERSION, TU, TUNNEL_MTU, TtyFrameParser, UNUSED, USB_DEFAULT_PORTS, USB_MAX_PORTS, USB_PROTECTED_CLASSES, UsbDevice, UsbHost, VA_PORT, VK_ERROR_FEATURE_NOT_PRESENT, VK_FEATURES, VK_MAX_FRAME, VK_MAX_OBJECTS, VK_PORT, VK_SUBGROUP_SIZE, VSOCK_GUEST_CID, VSOCK_HEADER_SIZE, VSOCK_HOST_CID, VaHost, VirtualLeController, VkDeviceLost, VkHost, VkRenderer, VkResultError, VsockDevice, VsockError, VsockHost, WASI_EXEC_PORT, WorkerKernel, ZERO_BLOCK, ZeroBase, advertisingData, alignDown, alignUp, attachPty, avccToAnnexB, blackFrame, bundledBoot, camera420, camera420Layout, cameraCompressed, cameraFourcc, cameraFrameBytes, cameraInitBits, cameraPixelFormat, canonicalUuid, checkJspi, checkSupport, computeVariant, connectGuest, constrainBaseline, convertPcm, coreDevices, createCameraFrames, createChunkRing, createKernelOn, createSoundInRing, createSoundRing, createTailscaleClient, decodeHeader, decodeKwsparse, decodeSerialConfig, decodeSnapshot, decodeVsockHeader, deriveSpeed, deviceAddress, dkey, domButtonToLinux, domCodeToLinux, download, effectiveExt, encodeKwsparse, encodeSerialConfig, encodeSnapshot, encodeTtyAttach, encodeTtyFrame, encodeTtyOpen, encodeTtyResize, encodeVsockPacket, execSubprocess, extendDevices, fakeDemoPeripheral, fetchOver, fetchRoutes, filterConfig, firstLine, floatToPcm, formatAddress, formatProfile, fragmentInputs, frame, frame$1, frameToPpm, gunzipIfNeeded, gzipBlob, h264Codec, h264Level, h4Length, inlineShm, ip4$1 as ip4, ip4str, isDiskSpec, isNetSpec, isWhole, isZeroBlock, jitSimd, kwsparseHeader, loadBytes, loadKernelModule, loadTailscale, loadVkShader, moduleIsMemory64, nalTypes, nalUnits, newStats, noGpu, parameterSets, parseAddress, parseConfig, patternSource, pcmToFloat32, pipelineVariant, probeDistro, pruneDeadBindings, randomControllerAddress, readDistroHeader, readKwsparse, readTexture, relinkVertexOutputs, resolveTunnelName, rgbaTo, rgbaToI420, rgbaToNv12, rgbaToYuyv, serveWasiProgramsWith, sharedMemoryAvailable, shortUuid, smpKernelFromBundle, snapshotCpuMismatch, snapshotDeviceMismatch, snapshotDiskMismatch, spawnPty, spawnSubprocess, symbolizeProfile, testPattern, vkDeviceDescriptor, wavHeader, wispBackend, withParameterSets, xrgbToRgba, yuv420To };
+export { ABS_MAX, ABS_X, ABS_Y, ANSI, ATT_MTU, BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, BT_RX_WINDOW, BT_TX_WINDOW, BU, BaseDisk, BluetoothDevice, BluetoothHost, BootError, CAMERA_CODECS, CAMERA_FOURCC_H264, CAMERA_FOURCC_I420, CAMERA_FOURCC_NV12, CAMERA_FOURCC_YUYV, CAMERA_MAX_FRAME_BYTES, CAPTURE_MAX_S, CAPTURE_TARGET_S, CHUNK_CLOCK, CHUNK_QUEUE_BYTES, CHUNK_QUEUE_MAX, CMD_PORT, CameraChunkQueue, CameraFrameStore, CameraFramesReader, CameraFramesWriter, CameraHost, ChunkGate, ChunkRingReader, ChunkRingWriter, CommandError, Conn, ConsoleRouter, CowDisk, DEFAULT_DISPLAY_SIZE, DEVICE_SPEC_VERSION, DOM_CODE_TO_LINUX, DRM_FORMATS, DT, Deframer, DiskInUseError, DisplayHost, DistroDisk, EV_ABS, EV_KEY, EV_REL, EV_SYN, FAKE_LOOPBACK_CHAR, FAKE_LOOPBACK_SERVICE, FOURCC_XRGB8888, FS_DEFAULT_OWNER, F_DISCARD, F_FLUSH, F_RO, F_WRITE_ZEROES, FakeGattCentral, FakeSerialBackend, FakeUsbBackend, FlushTracker, FsError, GATT_PROP_BROADCAST, GATT_PROP_EXTENDED, GATT_PROP_INDICATE, GATT_PROP_NOTIFY, GATT_PROP_READ, GATT_PROP_SIGNED_WRITE, GATT_PROP_WRITE, GATT_PROP_WRITE_NO_RESPONSE, GL_FORWARDER, GL_PORT, GattError, GlHost, H264Pattern, H264_PROFILES, H4Framer, H4StreamController, HOLD_CLOCK_LAG_MS, HTTP_MAX_HEADER_BYTES, HttpBase, IMPORTANT, INPUT_KEYBOARD, INPUT_MOUSE, INPUT_TABLET, IRQ_BT, IRQ_SERIAL, IRQ_SYNC, IRQ_USB, InputHost, JitHost, KSTAMP, KWSPARSE_MAGIC, Kernel, KernelInstance, MAX_CPUS, MUX, MemoryFs, MountError, NetStack, OPFS_EXTENT, OpfsDisk, PROFILE_ANON, PROFILE_UNKNOWN, PtyError, REL_WHEEL, REL_X, REL_Y, RemoteTunnel, SCAN_REPEAT_MS, SERIAL_MAX_PORTS, SHM_PAGE_SIZE, SNAPSHOT_COMMIT_TIMEOUT_MS, SOUND_FORMAT_S16_LE, SOUND_FORMAT_U8, SS, SerialDevice, SerialHost, ShmClient, ShmDevice, ShmError, ShmInPlace, ShmShareServer, SnapshotCommitError, SoundHost, SoundInQueue, SoundInRingReader, SoundInRingWriter, SoundRingReader, SoundRingWriter, SparseBase, StreamHost, TTY_DETACH_TIMEOUT, TTY_FEATURE_CONNECT, TTY_FEATURE_DETACH, TTY_FEATURE_PIPES, TTY_FEATURE_USER, TTY_PORT, TTY_SIGNALS, TTY_VERSION, TU, TUNNEL_MTU, TtyFrameParser, UNUSED, USB_DEFAULT_PORTS, USB_MAX_PORTS, USB_PROTECTED_CLASSES, UsbDevice, UsbHost, VA_PORT, VK_ERROR_FEATURE_NOT_PRESENT, VK_FEATURES, VK_MAX_FRAME, VK_MAX_OBJECTS, VK_PORT, VK_SUBGROUP_SIZE, VSOCK_GUEST_CID, VSOCK_HEADER_SIZE, VSOCK_HOST_CID, VaHost, VirtualLeController, VkDeviceLost, VkHost, VkRenderer, VkResultError, VsockDevice, VsockError, VsockHost, WASI_EXEC_PORT, WorkerKernel, ZERO_BLOCK, ZeroBase, advertisingData, alignDown, alignUp, attachPty, avccToAnnexB, blackFrame, bundledBoot, camera420, camera420Layout, cameraCompressed, cameraFourcc, cameraFrameBytes, cameraInitBits, cameraPixelFormat, canonicalUuid, checkJspi, checkSupport, computeVariant, connectGuest, constrainBaseline, convertPcm, coreDevices, createCameraFrames, createChunkRing, createKernelOn, createSoundInRing, createSoundRing, createTailscaleClient, decodeHeader, decodeKwsparse, decodeSerialConfig, decodeSnapshot, decodeVsockHeader, deriveSpeed, deviceAddress, dkey, domButtonToLinux, domCodeToLinux, download, effectiveExt, encodeKwsparse, encodeSerialConfig, encodeSnapshot, encodeTtyAttach, encodeTtyFrame, encodeTtyOpen, encodeTtyResize, encodeVsockPacket, execSubprocess, extendDevices, fakeDemoPeripheral, fetchOver, fetchRoutes, filterConfig, firstLine, floatToPcm, formatAddress, formatProfile, fragmentInputs, frame, frame$1, frameToPpm, gunzipIfNeeded, gzipBlob, h264Codec, h264Level, h4Length, inlineShm, ip4$1 as ip4, ip4str, isDiskSpec, isNetSpec, isWhole, isZeroBlock, jitFma, jitSimd, jitTail, kwsparseHeader, loadBytes, loadKernelModule, loadTailscale, loadVkShader, moduleIsMemory64, nalTypes, nalUnits, newStats, noGpu, parameterSets, parseAddress, parseConfig, patternSource, pcmToFloat32, pipelineVariant, policyBackend, probeDistro, pruneDeadBindings, randomControllerAddress, readDistroHeader, readKwsparse, readTexture, relinkVertexOutputs, resolveTunnelName, rgbaTo, rgbaToI420, rgbaToNv12, rgbaToYuyv, serveWasiProgramsWith, sharedMemoryAvailable, shortUuid, smpKernelFromBundle, snapshotCpuMismatch, snapshotDeviceMismatch, snapshotDiskMismatch, spawnPty, spawnSubprocess, symbolizeProfile, testPattern, vkDeviceDescriptor, wavHeader, wispBackend, withParameterSets, xrgbToRgba, yuv420To };

@@ -869,6 +869,34 @@ declare class ConsoleRingReader {
   /** Stop the loop (after a last take()). */
   stop(): void;
 }
+/**
+ * The most CPUs the SMP kernel runs on (NR_CPUS of
+ * arch/wasm/configs/kw_smp.config): a kernel asked for more is offered
+ * this many.
+ */
+export declare const MAX_CPUS = 16;
+/**
+ * Why a kernel runs on fewer CPUs than asked for: more than MAX_CPUS
+ * ("max"); a kernel without SMP: a WebAssembly.Module compiled from a
+ * bundle that carries the SMP kernel without loadKernelModule(source,
+ * { smp: true }) ("module-not-smp"), or no SMP kernel at all
+ * ("kernel-not-smp"); or a thread that cannot start CPU threads: a browser
+ * page that is not cross-origin isolated ("not-isolated"), a browser's
+ * main thread ("not-worker"), or a platform or engine without what CPU
+ * threads need ("unsupported"). All but "max" leave one CPU.
+ */
+export type CpuLimitReason = "max" | "module-not-smp" | "kernel-not-smp" | "not-isolated" | "not-worker" | "unsupported";
+/** The kernel got fewer CPUs than `requested` (InstanceStats.cpuLimit). */
+export interface CpuLimit {
+  /** The CPUs asked for (CreateKernelOptions.cpus). */
+  requested: number;
+  reason: CpuLimitReason;
+}
+/** Why a thread cannot start CPU threads (Platform.whyNoCpus). */
+interface CpuBlocker {
+  reason: "not-isolated" | "not-worker" | "unsupported";
+  message: string;
+}
 /** What CPU 0's host sends to start a CPU (structured-cloneable). */
 interface CpuInit {
   /** The CPU number (1..). */
@@ -1594,6 +1622,23 @@ export interface JitHostOptions {
 }
 /** Whether this engine compiles fixed-width SIMD (cap bit 5). */
 export declare function jitSimd(): boolean;
+/**
+ * Whether this engine compiles relaxed SIMD and its multiply-adds are fused
+ * here (cap bit 6). The spec allows a separate multiply and add (V8 on an
+ * x86-64 without FMA3, Safari has no relaxed SIMD at all), so it computes
+ * x * x - y with operands whose fused result (2^-54, 2^-24) differs from the
+ * unfused one (0).
+ */
+export declare function jitFma(): boolean;
+/**
+ * Whether tail calls pay on this engine (cap bit 7): it validates them, and
+ * it is not JavaScriptCore on a phone or in Bun. Measured with
+ * /jit-probe.html on 2026-12-01 (chaining on against off, Perl kernels):
+ * Safari 27.2 on an M4 10-16% faster on five of six and none slower; Safari
+ * 27.3 on an iPhone 2-11% faster on five but the regex kernel 13% slower
+ * (a hop costs 7.5 ns there against 3.3 on the Mac), so phones stay off.
+ */
+export declare function jitTail(): boolean;
 export declare class JitHost {
   #private;
   readonly stats: JitStats;
@@ -4197,7 +4242,7 @@ export type PtyErrorCode =
 "ETIMEDOUT" |
 /** A malformed frame, an unknown critical frame, or a version the client does not speak. */
 "EPROTO" |
-/** The guest sent ERROR; the message is the guest's (a failed exec or chdir; a guest without PIPES refuses `pty: false`, one without CONNECT refuses connectGuest()). */
+/** The guest sent ERROR; the message is the guest's (a failed exec or chdir, with `stage` and `guestCode`; a guest without PIPES refuses `pty: false`, one without CONNECT refuses connectGuest()). */
 "EREMOTE" |
 /** connectGuest(): nothing listens on that TCP port on the guest's 127.0.0.1. */
 "ECONNREFUSED" |
@@ -4215,10 +4260,31 @@ export type PtyErrorCode =
 "ENOENT" |
 /** exec(): stdout or stderr went over `maxBuffer` (the program is killed). */
 "ENOBUFS";
+/** What failed when the guest could not start a program (PtyError.stage). */
+export type PtyStartStage =
+/** The program could not be run: not found, not executable (execvp). */
+"exec" |
+/** The working directory (`cwd`, or the user's home) could not be entered. */
+"chdir" |
+/** The guest has no such user, or could not become it. */
+"user";
 /** Why a pty could not be spawned, or failed. */
 export declare class PtyError extends Error {
   readonly code: PtyErrorCode;
-  constructor(code: PtyErrorCode, message: string, cause?: unknown);
+  /**
+   * With EREMOTE for a program that could not start: what failed ("exec",
+   * "chdir" or "user"). Undefined for other errors.
+   */
+  readonly stage?: PtyStartStage;
+  /**
+   * With `stage`: the guest's errno name ("ENOENT", "EACCES", "ENOTDIR",
+   * ...), where the guest gave one. Undefined for "no user NAME".
+   */
+  readonly guestCode?: string;
+  constructor(code: PtyErrorCode, message: string, cause?: unknown, start?: {
+    stage: PtyStartStage;
+    guestCode?: string;
+  });
 }
 /** A window size; pixels are 0 when unknown. */
 export interface PtySize {
@@ -4233,11 +4299,13 @@ export interface SpawnOptions {
   cwd?: string;
   /**
    * The guest user to run as: a name, or a uid. Default the guest's default
-   * user: `user` (uid 1000) on the distro images, root on the base shell.
+   * user: `user` (uid 1000) on the distro images, root on the base shell
+   * (and on a distro image without the account, with one warning per
+   * kernel through createKernel's `log`).
    * "root" or 0 for root. The program gets that user's groups, HOME, USER,
    * LOGNAME, SHELL and PATH. A user the guest does not have is a PtyError
-   * EREMOTE ("no user NAME"), and so is a user other than root on a guest
-   * from before this option (its sessions are root's).
+   * EREMOTE ("no user NAME", `stage` "user"), and so is a user other than
+   * root on a guest from before this option (its sessions are root's).
    */
   user?: string | number;
   /** Extra environment, applied after the defaults (HOME, USER, LOGNAME, SHELL, PATH, and TERM on a pty), so it may override them. */
@@ -4434,7 +4502,8 @@ export declare function encodeTtyResize(s: PtySize): Uint8Array;
 /**
  * OPEN's payload: max_version, the size, then TERM, one ENV option per
  * entry, ARG options (`file`, then `args`), CWD, PIPES, CONNECT, USER
- * (always but with `connect`: empty for the default user) and DETACH. With
+ * (always but with `connect`: empty for the default user; not critical
+ * with `asDefault`) and DETACH. With
  * `pipes` or `connect`, TERM goes only when `term` is given. Throws a
  * RangeError for values the guest would refuse.
  */
@@ -4447,6 +4516,7 @@ export declare function encodeTtyOpen(opts: PtySize & {
   pipes?: boolean;
   connect?: number;
   user?: string | number;
+  asDefault?: boolean;
   detach?: {
     id: string;
     timeout?: number;
@@ -4479,8 +4549,9 @@ export declare class TtyFrameParser {
  * shell; a file without "/" is looked up in PATH): connect to the guest's
  * kwtty server (retrying while it is not up yet), send OPEN, and wait for
  * OPENED. Rejects with a PtyError (ETIMEDOUT, EREMOTE with the guest's
- * message, e.g. a failed exec or chdir, EPROTO, ABORTED, ECONNRESET,
- * ECONNABORTED), or a RangeError for bad options.
+ * message, e.g. a failed exec or chdir, which `stage` and `guestCode` tell
+ * apart, EPROTO, ABORTED, ECONNRESET, ECONNABORTED), or a RangeError for
+ * bad options.
  */
 export declare function spawnPty(vsock: Vsock, file?: string, args?: readonly string[], opts?: PtyOptions): Promise<Pty>;
 /**
@@ -4867,7 +4938,8 @@ export declare function snapshotDeviceMismatch(saved: DeviceSnapshots, present: 
  * Why a machine with `cpus` CPUs cannot resume `saved`, or null if it can:
  * a task stays on the CPU it ran on (kernel/smp.md), so a restore needs
  * every CPU the snapshot had, and no more (an SMP kernel never starts CPUs
- * after its boot).
+ * after its boot). Both counts are taken at most MAX_CPUS, as the kernel
+ * runs on.
  */
 export declare function snapshotCpuMismatch(saved: KernelSnapshot, cpus: number): string | null;
 /**
@@ -5229,15 +5301,15 @@ export interface KernelConfig {
   restore?: KernelSnapshot;
   /**
    * CPUs to offer an SMP kernel (CONFIG_SMP), each one more instance of
-   * the module in its own thread (spawnCpu). Default 1. A UP kernel
-   * ignores it (with a log line). Each CPU's kwemu has its own JIT
-   * tier (jit applies to all).
+   * the module in its own thread (spawnCpu). Default 1, at most MAX_CPUS.
+   * A UP kernel ignores it (with a log line; Kernel.cpuLimit says so).
+   * Each CPU's kwemu has its own JIT tier (jit applies to all).
    */
   cpus?: number;
   /** Start a secondary CPU's thread (Platform.spawnCpu); without it an SMP kernel gets one CPU. */
   spawnCpu?: (init: CpuInit) => CpuEndpoint;
   /** Why spawnCpu cannot work on this thread (Platform.whyNoCpus), checked once; a reason gives an SMP kernel one CPU. */
-  whyNoCpus?: () => string | undefined;
+  whyNoCpus?: () => CpuBlocker | undefined;
   /**
    * With more than one CPU: the console ring (console-ring.ts) another
    * thread reads (worker mode's owner), so `write` is not called for
@@ -5380,8 +5452,14 @@ export declare class Kernel {
   wallClock: () => number;
   /** Called with each snapshot at its consistent point, before commit or resolve: adds the host's own state (KernelInstance: `ttys`). */
   onSnapshot: ((snap: KernelSnapshot) => void) | undefined;
-  /** CPUs offered to the kernel (1 unless an SMP kernel and KernelConfig.cpus > 1). */
+  /**
+   * The CPUs the kernel runs on, which wasm_cpu_count offers it:
+   * KernelConfig.cpus up to MAX_CPUS for an SMP kernel on a thread that
+   * starts CPU threads, else 1.
+   */
   cpus: number;
+  /** Set when `cpus` is fewer than KernelConfig.cpus: how many were asked for, and why. */
+  cpuLimit: CpuLimit | undefined;
   /** The other CPUs' threads, once started. */
   secondaries: CpuEndpoint[];
   /** Their JIT hosts' counters (CpuInit.jitMirror), in the order they started. */
@@ -5465,9 +5543,10 @@ export declare class Kernel {
   fatal(msg: string): void;
   /**
    * Stop the kernel for good. The exit is recorded at once (exited
-   * settles with it); the kernel itself parks at its next suspension
+   * settles with it); the kernel itself ends at its next suspension
    * point (an idle wait, a periodic yield or a task switch, at most about
-   * 20 ms of guest work away) and never runs again. There is no clean
+   * 20 ms of guest work away), where its stack unwinds, and never runs
+   * again. There is no clean
    * shutdown: the guest is not told, so unflushed disk writes are lost.
    */
   stop(res?: Partial<ExitResult>): void;
@@ -5538,9 +5617,10 @@ export declare class Kernel {
   /**
    * snapshot({ commit }) at the consistent point: wait (the import's
    * promise) for the disks to become durable and then for the commit.
-   * Committed: stop here for good (the promise never settles, so nothing
-   * runs after the copy, and on SMP the held CPUs stay held until their
-   * threads end), or with `hold` wait on for its decision and stop or go
+   * Committed: stop here for good (the promise rejects with STACK_DROPPED,
+   * which unwinds the stack, so nothing runs after the copy, and on SMP the
+   * held CPUs stay held until their threads end), or with `hold` wait on
+   * for its decision and stop or go
    * on then. Not committed (it rejected, timed out, or a disk failed):
    * answer 0, and the kernel resumes every task as after a snapshot without
    * stop. Host events meanwhile (frames, input, vsock packets, sync
@@ -8038,7 +8118,7 @@ type ToWorker = {
   code?: number;
   reason?: string;
 } |
-/** The owner's AbortSignal fired: abort the downloads, or stop the kernel once booted. */
+/** The owner's AbortSignal fired during the boot: abort it (no effect once booted). */
 {
   t: "abort";
 } |
@@ -8917,10 +8997,11 @@ export interface CreateKernelOptions {
    * SMP): each runs in its own thread on a shared memory, so it needs a
    * platform that starts CPU threads (Platform.spawnCpu: Node, and browsers
    * where the kernel runs in a worker of a cross-origin isolated page, as
-   * `worker: true` does). Default 1, or with `restore` the snapshot's. A UP
-   * kernel ignores it, and so does a thread that cannot start CPUs (both
-   * with a log line; a restore then rejects); stats().cpus says how many
-   * it got.
+   * `worker: true` does). Default 1, or with `restore` the snapshot's. At
+   * most MAX_CPUS (the kernel's limit). A UP kernel ignores it, and so
+   * does a thread that cannot start CPUs (both with a log line; a restore
+   * then rejects); the kernel boots anyway. stats().cpus says how many it
+   * got, and stats().cpuLimit why, when fewer than asked for.
    */
   cpus?: number;
   /**
@@ -9107,7 +9188,12 @@ export interface CreateKernelOptions {
   log?: (msg: string) => void;
   /** Download, compile and boot progress. */
   onProgress?: (p: BootProgress) => void;
-  /** Aborts the downloads; once booted, stops the kernel (stop()). */
+  /**
+   * Aborts the boot (the downloads, the compile and the boot until
+   * createKernel() resolves; it then rejects with a BootError "aborted").
+   * It has no effect on the running kernel: to stop it on abort, call
+   * stop() from the signal's "abort" event.
+   */
   signal?: AbortSignal;
   /**
    * Sample where guest user time goes (profile.ts; read it with
@@ -9189,8 +9275,14 @@ export interface WorkerOption {
 export interface InstanceStats extends KernelStats {
   /** Milliseconds since kernel entry. */
   uptimeMs: number;
-  /** CPUs the kernel was offered (CreateKernelOptions.cpus, or 1 for a UP kernel or where CPU threads cannot start). */
+  /**
+   * CPUs the guest runs on: CreateKernelOptions.cpus, at most MAX_CPUS
+   * (the kernel's limit), or 1 for a kernel without SMP or where CPU
+   * threads cannot start (cpuLimit says which).
+   */
   cpus: number;
+  /** Set when the guest got fewer CPUs than CreateKernelOptions.cpus asked for: how many were asked for, and why. */
+  cpuLimit?: CpuLimit;
   /** Milliseconds to download and compile the kernel (0 if a Module was given). */
   compileMs: number;
   block: BlockStats;
@@ -9668,6 +9760,71 @@ export interface FetchRoutesBackend extends NetBackend {
  * `routes` is answered with fetch().
  */
 export declare function fetchRoutes(inner: NetBackend | undefined, routes: Record<string, FetchRoute>, opts?: FetchRoutesOptions): FetchRoutesBackend;
+/** What the first bytes of a sniffed port are parsed as. */
+export type SniffProtocol = "tls" | "http";
+/** One guest connection or UDP flow, as the policy sees it. */
+export interface NetPolicyInfo {
+  transport: "tcp" | "udp";
+  /** The address the stack passed to the backend (an IPv4 dotted quad; wispBackend()'s are placeholders in 198.18.0.0/15). */
+  host: string;
+  port: number;
+  /** The name the guest last looked up through this backend that resolved to `host` (lower case), if any. */
+  dnsName?: string;
+  /** What the sniffed bytes were: a TLS ClientHello or an HTTP/1.x request; undefined when not sniffed or not recognised. */
+  protocol?: SniffProtocol;
+  /** The sniffed name: the ClientHello's SNI host_name or the request's Host without its port, lower case, no trailing dot. */
+  name?: string;
+}
+/**
+ * `true` or nothing: connect; `false`: refuse (a reset on a sniffed
+ * port, ICMP port unreachable for UDP); `{ host, port }`: connect the
+ * inner backend there instead (either may be left out).
+ */
+export type NetPolicyVerdict = boolean | void | {
+  host?: string;
+  port?: number;
+};
+export type NetPolicy = (info: NetPolicyInfo) => NetPolicyVerdict | Promise<NetPolicyVerdict>;
+export interface PolicyBackendOptions {
+  /** The ports whose first bytes are sniffed, and as what; default `{ 443: "tls", 80: "http" }`. `{}` sniffs none. */
+  sniff?: Record<number, SniffProtocol>;
+  /** Bytes held while sniffing before the policy is asked without a name; default 32 KiB. */
+  maxBytes?: number;
+  /** Time from connect to a complete ClientHello or request head before the policy is asked without a name; default 10 s. */
+  timeoutMs?: number;
+  /**
+   * Connect the inner backend to the sniffed name (and the guest's port)
+   * instead of the address the guest chose, unless the verdict routes
+   * elsewhere. Default false.
+   */
+  connectByName?: boolean;
+  log?: (msg: string) => void;
+}
+/** close() drops every connection waiting for a verdict and closes the inner backend. */
+export interface PolicyBackend extends NetBackend {
+  close(): void;
+}
+/**
+ * Wrap `inner` so that `policy` decides each guest TCP connection and UDP
+ * flow: allow, refuse, or send it elsewhere. On the sniffed ports (443 as
+ * TLS, 80 as HTTP; `sniff`) the connection is accepted at once and the
+ * guest's first bytes are held until the ClientHello's SNI or the request's
+ * Host is known; the policy then gets it as `name` and the inner backend
+ * gets the held bytes. When the bytes are not that protocol, carry no name,
+ * or do not complete within `maxBytes` or `timeoutMs`, the policy is asked
+ * with `name` undefined. Other ports, and UDP, are decided at once without
+ * a name. A policy that throws or rejects refuses.
+ *
+ * The sniffed name is what the guest wrote: SNI and Host are not
+ * authenticated, and the guest chooses the address it connects to, so a
+ * policy by name holds only if the connection goes to that name: set
+ * `connectByName` (or return `{ host: info.name }`), or compare `name`
+ * with `dnsName`. A guest using Encrypted Client Hello shows only the outer
+ * name, and one without SNI (or on another port) none. Because a sniffed
+ * port is accepted before the inner backend connects, a refusal or a failed
+ * inner connect reaches the guest as a reset, not a refused connect.
+ */
+export declare function policyBackend(inner: NetBackend, policy: NetPolicy, opts?: PolicyBackendOptions): PolicyBackend;
 /** A kernel log line: "[    1.234567] ...". */
 export declare const KSTAMP: RegExp;
 /** Kernel messages worth showing even when kernel lines are hidden. */
@@ -10273,7 +10430,7 @@ export interface WasiExecServer {
   /** Requests go through a SharedArrayBuffer (WasiExecOptions.sharedMemory), not messages. */
   readonly shared: boolean;
   readonly stats: WasiExecStats;
-  /** Stop listening and end the idle workers (running programs go on). */
+  /** Stop listening and end the idle workers (running programs go on). The kernel's exit does it too. */
   close(): void;
 }
 export { PlaneLayout$1 as PlaneLayout };
