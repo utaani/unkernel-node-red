@@ -4,6 +4,7 @@ Changes to the public browser demo, grouped by commit date.
 
 ## 2026-12-03
 
+- Moved the guest terminal into a resizable panel below the editor, added a separate terminal window, and moved drag-and-drop uploads into that window. ([53371d4](https://github.com/utaani/unkernel-node-red/commit/53371d488a44f65032586b0cfd002fe3d87583a8))
 - Clarified that fast startup saves the initial virtual machine state and linked readers to the Node-RED backup instructions. ([3112ccb](https://github.com/utaani/unkernel-node-red/commit/3112ccb28061cef89fe203f21888703d511cf448))
 - Documented automatic fast startup, Tailscale and Wisp behavior, and clean-start options in both READMEs. ([d18282e](https://github.com/utaani/unkernel-node-red/commit/d18282e5660419ee7fe44bd646e2ba3c314ff0b3))
 - Updated the bundled SDK and Alpine image to unkernel `v0.3.0-261202-b033dc7`. Fast startup saves a new initial state for this release, including Tailscale device profiles. ([7d726ab](https://github.com/utaani/unkernel-node-red/commit/7d726ab559bf88b86ae7889001d7adafa225f8fb))
