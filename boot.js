@@ -80,10 +80,9 @@ startupNotice.textContent = downloadAgain
   : cleanStart
     ? localize('fresh=1：初期状態から起動します。', 'fresh=1: starting a clean guest.')
     : '';
-const automaticDisk = 'startup-autoclean-3ef745b-data3-768m-1cpu';
-const automaticReadyKey = automaticDisk + ':ready';
+const defaultAutomaticDisk = 'startup-autoclean-3ef745b-data3-768m-1cpu';
 
-async function lockAutomaticDisk() {
+async function lockAutomaticDisk(automaticDisk) {
   if (!navigator.locks) throw new Error('Web Locks API unavailable');
   return new Promise((resolve, reject) => {
     navigator.locks.request(automaticDisk, { ifAvailable: true }, lock => {
@@ -125,7 +124,7 @@ async function copyDisk(disks, from, to) {
   return bytes;
 }
 
-async function boot(backupFile, fallback = false) {
+async function boot(backupFile, fallback = false, tailnetOptions) {
   const relay = new URLSearchParams(location.search).get('wisp');
   const wispStatus = document.querySelector('#wisp-status');
   let net;
@@ -143,7 +142,8 @@ async function boot(backupFile, fallback = false) {
   wispStatus.textContent = wispEnabled
     ? localize('Wisp リレー: 設定済み', 'Wisp relay: configured')
     : localize('Wisp リレー: 未設定', 'Wisp relay: not configured');
-  const { tailscale, onTailscale } = fallback ? {} : await tailnet.options(wispEnabled);
+  tailnetOptions ??= await tailnet.options(wispEnabled);
+  const { tailscale, onTailscale } = tailnetOptions;
   if (tailscale) {
     net ??= { kind: 'net', backend: { kind: 'wisp', servers: [] } };
     net.tailscale = tailscale;
@@ -170,11 +170,13 @@ async function boot(backupFile, fallback = false) {
   let releaseAutomatic;
   let automaticDirectories;
   let seedAutomatically = false;
-  const autoEligible = !fallback && !cleanStart && !backupFile && !net
-    && !argumentsFromUrl.has('tailnet');
+  const automaticDisk = tailscale ? 'startup-tailnet-3ef745b-data3-768m-1cpu-' + tailscale.hostname : defaultAutomaticDisk;
+  const automaticReadyKey = automaticDisk + ':ready';
+  const autoEligible = !fallback && !cleanStart && !backupFile && !wispEnabled
+    && (tailscale || !argumentsFromUrl.has('tailnet'));
   if (autoEligible) {
     try {
-      releaseAutomatic = await lockAutomaticDisk();
+      releaseAutomatic = await lockAutomaticDisk(automaticDisk);
       if (!releaseAutomatic) {
         startupNotice.textContent = localize('高速起動領域を別のタブが使用中です。通常起動しています…', 'Another tab is using the fast startup storage. Starting normally…');
       } else {
@@ -214,7 +216,7 @@ async function boot(backupFile, fallback = false) {
       release();
     }
     startupNotice.textContent = localize('高速起動できなかったため、通常起動しています…', 'Fast startup unavailable. Starting normally…');
-    return boot(backupFile, true);
+    return boot(backupFile, true, tailnetOptions);
   }
 
   const distro = { kind: 'http', url: alpine ? URL.createObjectURL(await alpine.blob()) : alpineUrl.href };
@@ -222,8 +224,16 @@ async function boot(backupFile, fallback = false) {
   const decoder = new TextDecoder();
   let output = '';
   let nodeRedVersion;
-  const startKernel = snapshot => createKernel({
-    restore: snapshot, kernel, distro, disks: [disk], memoryMiB: 768, worker: true, shared: false, cpus: 1, net, onTailscale,
+  if (tailscale && (seedAutomatically || restoring)) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tailscale.hostname));
+    const suffix = Array.from(new Uint8Array(digest, 0, 5), byte => byte.toString(16).padStart(2, '0'));
+    net.mac = ['02', ...suffix].join(':');
+  }
+  const seedNet = tailscale && seedAutomatically
+    ? { kind: 'net', backend: net.backend, mac: net.mac }
+    : net;
+  const startKernel = (snapshot, network = net) => createKernel({
+    restore: snapshot, kernel, distro, disks: [disk], memoryMiB: 768, worker: true, shared: false, cpus: 1, net: network, onTailscale,
     onOutput(bytes) {
       output = (output + decoder.decode(bytes, { stream: true })).slice(-4000);
       if (!nodeRedVersion) {
@@ -235,13 +245,12 @@ async function boot(backupFile, fallback = false) {
     },
   });
   try {
-    vm = await startKernel(restore);
+    vm = await startKernel(restore, seedNet);
   } catch (error) {
     if (releaseAutomatic) return retryNormally(error, releaseAutomatic);
     throw error;
   }
   if (!restoring) {
-    tailnet.attach(vm);
     globalThis.demoBootLog = () => output;
     if (backupFile) await restoreUserData(backupFile);
     const ready = new Promise((resolve, reject) => {
@@ -282,7 +291,11 @@ async function boot(backupFile, fallback = false) {
       vm = await startKernel(snapshot);
       startupNotice.textContent = localize('高速起動用の初期状態を保存しました。', 'Initial state saved for fast startup.');
     } catch (error) {
-      if (stopped) return retryNormally(error, releaseAutomatic);
+      if (!stopped && tailscale) {
+        await vm.stop();
+        await vm.exited;
+      }
+      if (stopped || tailscale) return retryNormally(error, releaseAutomatic);
       console.warn('Could not save the initial state:', error);
       startupNotice.textContent = localize('初期状態を保存できませんでした。', 'Could not save the initial state.');
     }
@@ -291,7 +304,10 @@ async function boot(backupFile, fallback = false) {
   if (restoring || seedAutomatically) {
     versions.textContent = 'unkernel ' + unkernelVersion + ' · Node-RED 5.0.10';
   }
-  if (tailscale) tailnet.guestReady(vm);
+  if (tailscale) {
+    tailnet.attach(vm);
+    tailnet.guestReady(vm);
+  }
   await registerEditorSession(registration);
   const editor = document.createElement('iframe');
   editor.title = localize('Node-RED エディター', 'Node-RED editor');
