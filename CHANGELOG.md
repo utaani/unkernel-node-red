@@ -2,6 +2,10 @@
 
 Changes to the public browser demo, grouped by commit date.
 
+## 2026-12-02
+
+- Grouped browser controls in an Actions menu with unkernel and Node-RED sections, added bilingual startup help for connection URLs, and updated both READMEs and screenshots. ([04dc135](https://github.com/utaani/unkernel-node-red/commit/04dc135ad127c58a1589c6530297d024a194861b))
+
 ## 2026-11-30
 
 - Documented the Tailscale button, device registration, and Exit Node npm checks in both READMEs. ([ecf860a](https://github.com/utaani/unkernel-node-red/commit/ecf860ae80c3fb7762b8e8de5e795675a182f724))
