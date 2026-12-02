@@ -101,7 +101,7 @@ export function setupTailnet(localize, allowReload) {
   let updating = false;
   const t = localize;
 
-  button.textContent = 'Tailscale';
+  button.textContent = t('Tailscale 設定…', 'Tailscale settings…');
   document.querySelector('#tailnet-title').textContent = t('Tailscale 設定', 'Tailscale settings');
   document.querySelector('#tailnet-dns-label').textContent = t('Tailscale DNS 名', 'Tailscale DNS name');
   document.querySelector('#tailnet-status-label').textContent = t('状態', 'Status');
@@ -223,7 +223,7 @@ export function setupTailnet(localize, allowReload) {
       dnsName.textContent = info.name || '—';
       if (running) auth.hidden = true;
       message.textContent = [info.state, ...info.addresses, info.exitNode?.reason].filter(Boolean).join(' · ');
-      button.textContent = running ? 'Tailscale ✓' : 'Tailscale';
+      button.textContent = running ? 'Tailscale ✓' : t('Tailscale 設定…', 'Tailscale settings…');
       const usable = info.exitNodes.filter(node => node.address && node.online !== false);
       const options = [new Option(t('使用しない', 'None'), '')];
       for (const node of usable) options.push(new Option(node.hostname || node.name || node.address, node.address));

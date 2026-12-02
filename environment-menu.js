@@ -1,0 +1,59 @@
+const japanese = /^ja(?:-|$)/i.test(navigator.language);
+const t = (ja, en) => japanese ? ja : en;
+document.documentElement.lang = japanese ? 'ja' : 'en';
+const byId = id => document.getElementById(id);
+const trigger = byId('environment-open');
+const menu = byId('editor-actions');
+const backup = byId('backup-dialog');
+const help = byId('help-dialog');
+const labels = {
+  status: t('Node-RED を起動しています…', 'Starting Node-RED…'),
+  'tailnet-open': t('Tailscale 設定…', 'Tailscale settings…'),
+  'open-dashboard': t('ダッシュボードを開く', 'Open Dashboard'),
+  'reload-editor': t('エディターを再読み込み', 'Reload editor'),
+  'open-terminal': t('ターミナル', 'Terminal'),
+  'terminal-title': t('ゲストのターミナル', 'Guest terminal'),
+  'close-terminal': t('閉じる', 'Close'),
+  'environment-open': t('操作 ▾', 'Actions ▾'),
+  'backup-open': t('Node-RED 環境のバックアップ・リストア…', 'Node-RED Backup & Restore…'),
+  'backup-title': t('Node-RED 環境のバックアップ・リストア', 'Node-RED Backup & Restore'),
+  'backup-description': t('デプロイ済みフロー、設定、追加ノードをファイルに保存・復元します。', 'Save or restore deployed flows, settings, and installed nodes as a file.'),
+  'backup-close': t('閉じる', 'Close'),
+  'help-open': t('ヘルプ…', 'Help…'),
+  'help-title': t('unkernel 環境のヘルプ', 'unkernel Environment Help'),
+  'help-intro': t('通常は URL を開くだけで起動します。接続先を指定するときは、次の引数を使えます。', 'Open the URL to start normally. Use these parameters to configure a connection.'),
+  'help-wisp': t('外向き通信に使う Wisp リレーを指定します。wss://、またはローカルホストの ws:// が使えます。', 'Sets the Wisp relay for outbound connections. Use wss://, or ws:// for a loopback relay.'),
+  'help-tailnet': t('このタブで使う Tailscale の端末名を指定します。初回は Tailscale 設定からログインしてください。', 'Sets the Tailscale device name for this tab. Sign in from Tailscale settings the first time.'),
+  'help-close': t('閉じる', 'Close'),
+};
+for (const [id, label] of Object.entries(labels)) byId(id).textContent = label;
+
+menu.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button || button.disabled) return;
+  menu.hidePopover();
+  if (button.id === 'backup-open') backup.showModal();
+  if (button.id === 'help-open') help.showModal();
+});
+backup.addEventListener('click', event => {
+  if (['backup', 'restore'].includes(event.target.id)) backup.close();
+});
+for (const id of ['backup-dialog', 'help-dialog', 'tailnet-dialog', 'terminal-dialog']) {
+  byId(id).addEventListener('close', () => trigger.focus());
+}
+
+const examples = { wisp: 'ws://127.0.0.1:18887/', tailnet: 'test-a' };
+for (const button of help.querySelectorAll('[data-parameter]')) {
+  button.textContent = t('URL 例をコピー', 'Copy example URL');
+  button.addEventListener('click', async () => {
+    const url = new URL(location.pathname, location.origin);
+    const parameter = button.dataset.parameter;
+    url.searchParams.set(parameter, examples[parameter]);
+    try {
+      await navigator.clipboard.writeText(url.href);
+      byId('help-copy-status').textContent = t('URL をコピーしました。', 'URL copied.');
+    } catch {
+      byId('help-copy-status').textContent = url.href;
+    }
+  });
+}

@@ -14,51 +14,53 @@ This demo uses [unkernel](https://github.com/pithings/unkernel) to run [Node-RED
 2. Once startup finishes, the Node-RED flow editor appears. The initial download is about 67.6 MiB. In testing, startup took about one to two minutes.
 3. Connect an Inject node to a Debug node, deploy the flow, and click the Inject button. A message appears in the Debug sidebar.
 
-Your changes are saved in the session running in that tab. Reloading the entire demo page starts a fresh session. To keep your flows, export them as JSON from the Node-RED menu. To save installed nodes and settings as well, use **Backup** at the top of the demo.
+Your changes are saved in the session running in that tab. Reloading the entire demo page starts a fresh session. To keep your flows, export them as JSON from the Node-RED menu. To save installed nodes and settings as well, choose **Actions → Node-RED Backup & Restore → Backup**.
 
 ## How it works
 
 - The demo starts [unkernel `v0.3.0-261129-61519ce`](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261129-61519ce) in a Web Worker and mounts `alpine.erofs` as the Alpine root filesystem. It loads Node-RED 5.0.10 and Node.js 24.22.3 from a compressed ext4 image.
 - The parent page keeps the guest's Web Worker running and opens the Node-RED editor in an iframe with its own URL. The editor loads JavaScript, CSS, and the flow API relative to that URL.
 - The service worker forwards HTTP requests under `editor/<session-id>/` to the tab that started the guest. The parent page then uses unkernel's `vm.fetch()` to send them to Node-RED in the guest. The editor receives live notifications from the guest's WebSocket through HTTP polling.
-- **Reload editor** reloads the iframe. The guest keeps running, so deployed flows and installed nodes remain available. Deploy or export any pending edits first.
+- **Actions → Reload editor** reloads the iframe. The guest keeps running, so deployed flows and installed nodes remain available. Deploy or export any pending edits first.
 - The repository root contains the static site files. To try the demo locally, run `python3 -m http.server 18883 --bind 127.0.0.1` from the checkout and open `http://127.0.0.1:18883/`. GitHub Pages serves the demo over HTTPS.
 
-## Parent window
+## Toolbar above the editor
 
-The parent page runs the unkernel guest OS and displays the Node-RED flow editor in an iframe. The buttons above the editor let you work with the guest from the same browser tab.
+Open **Actions ▾** at the upper left of the toolbar. The menu groups the guest shell and Tailscale under **unkernel**, and the dashboard, editor reload, and backup and restore under **Node-RED**. The toolbar also shows the unkernel and Node-RED versions and the Wisp status.
 
-<img alt="Parent window with controls above the Node-RED editor" src="parent-windows-en.png?raw=true" />
-
-The toolbar also shows the unkernel and Node-RED versions.
+<img alt="Actions menu above the Node-RED editor, with unkernel and Node-RED sections" src="parent-windows-en.png?raw=true" />
 
 ### Terminal
 
-Click **Terminal** to open a shell in the running Alpine Linux guest. For example, run `uname -m` to check its architecture. Click **Close** to return to the editor.
-
-### Reload editor
-
-Reloading the entire page starts a fresh guest and resets flows and installed custom nodes. If the flow editor stops responding, click **Reload editor** to reload its frame while keeping the guest running.
-
-### Open Dashboard
-
-After installing [FlowFuse Dashboard](https://dashboard.flowfuse.com/) and deploying a dashboard, click **Open Dashboard** to open the dashboard in a new tab.
-
-### Backup and Restore
-
-Click **Backup** to save the guest's `/data/user` directory to your computer as a `tar.gz` archive. This saves your deployed flows and installed custom nodes. Creating the archive can take a while. Wait for the **Backup saved** message or, in browsers that download the file directly, for the download to finish.
-
-To continue from a backup, click **Restore** and select the archive you saved. The guest starts again in the same tab with the restored files. Startup may take a little while.
+Choose **Actions → Terminal** to open a shell in the running Alpine Linux guest. For example, run `uname -m` to check its architecture. Click **Close** to return to the editor.
 
 ### Tailscale
 
-Click **Tailscale** in the parent window to connect the browser guest to your tailnet. Enter a device name and click **Connect and restart**. The first time you connect, sign in using the link in the settings dialog. Once connected, the dialog shows the guest's IP addresses and DNS name.
+Choose **Actions → Tailscale settings…** to connect the browser guest to your tailnet. Enter a device name and click **Connect and restart**. After the restart, reopen **Actions → Tailscale settings…** and use the sign-in link if this is your first connection. Once connected, the dialog shows the guest's IP addresses and DNS name.
 
 The browser saves the device registration. To reuse it, choose the same device name in the same browser profile. Use a different device name for each tab you want to connect at the same time.
 
 Traffic within the tailnet works without a Wisp relay. Select an available exit node to route the guest's internet traffic through it. Changing the exit node takes effect without a restart. Click **Check npm via Exit Node** to verify access to the npm registry for installing nodes from the palette.
 
 Before clicking **Connect and restart** or **Disconnect and restart**, back up any flows and installed nodes you want to keep.
+
+### Open Dashboard
+
+After installing [FlowFuse Dashboard](https://dashboard.flowfuse.com/) and deploying a dashboard, choose **Actions → Open Dashboard** to open the dashboard in a new tab.
+
+### Reload editor
+
+Reloading the entire page starts a fresh guest and resets flows and installed custom nodes. If the flow editor stops responding, click **Reload editor** to reload its frame while keeping the guest running.
+
+### Backup and Restore
+
+Open **Actions → Node-RED Backup & Restore…**, then click **Backup** to save the guest's `/data/user` directory to your computer as a `tar.gz` archive. This saves your deployed flows and installed custom nodes. Creating the archive can take a while. Wait for the **Backup saved** message or, in browsers that download the file directly, for the download to finish.
+
+To continue from a backup, open the same dialog, click **Restore**, and select the archive you saved. The guest starts again in the same tab with the restored files. Startup may take a little while.
+
+### Help
+
+Choose **Actions → Help…** for the supported `wisp` and `tailnet` URL parameters and examples you can copy. Help is available while Node-RED starts.
 
 ### Upload files to the guest
 
@@ -117,17 +119,17 @@ A request to `/api/test` directly under the GitHub Pages project URL goes to the
 
 1. Start the demo with Wisp and use **Manage palette** to install `@flowfuse/node-red-dashboard` (FlowFuse Dashboard 2).
 2. Wire an Inject node to a Dashboard `text` node. Assign the widget to a page and group, and set the dashboard base path to `/dashboard`. Enable **Allow App Installation** in the dashboard settings before deploying.
-3. Click **Open Dashboard** at the top of the demo to open the dashboard from the same guest in a new tab. Keep the demo tab open and click Inject to see the dashboard update.
+3. Choose **Actions → Open Dashboard** to open the dashboard from the same guest in a new tab. Keep the demo tab open and click Inject to see the dashboard update.
 
 ![Dashboard 2 settings with Allow App Installation enabled](dashboard-config.png)
 
-With this setting off, FlowFuse Dashboard 2 v1.37.0 unregisters service workers on the same origin. This can leave the editor showing a 404 after you close the dashboard tab. In testing on Windows, enabling the setting prevented the 404. If the editor already shows a 404, click **Reload editor** at the top of the demo to reconnect to the current guest session.
+With this setting off, FlowFuse Dashboard 2 v1.37.0 unregisters service workers on the same origin. This can leave the editor showing a 404 after you close the dashboard tab. In testing on Windows, enabling the setting prevented the 404. If the editor already shows a 404, choose **Actions → Reload editor** to reconnect to the current guest session.
 
 In a Windows test using the Node.js Wisp relay, FlowFuse Dashboard 2 appeared in the palette about 5 minutes and 10 seconds after a single click on **Install**. Installation time may vary with network and relay conditions and the CPU and memory available to the unkernel guest in the browser.
 
 In this demo, **Manage palette** waits up to two minutes for the installation request to return. npm may keep running inside the guest after the request times out. Click **Install** once and wait for the result in the event log or the palette before trying again.
 
-The top-level button opens `editor/<session-id>/api/dashboard/` for the current session. If you use a different base path, edit the part after `/api/` in the new tab's URL. The **Open Dashboard** button in the Dashboard 2 sidebar opens a URL without the session ID, which returns a GitHub Pages 404 in this demo.
+**Actions → Open Dashboard** opens `editor/<session-id>/api/dashboard/` for the current session. If you use a different base path, edit the part after `/api/` in the new tab's URL. The **Open Dashboard** button in the Dashboard 2 sidebar opens a URL without the session ID, which returns a GitHub Pages 404 in this demo.
 
 <img width="1282" height="929" alt="Node-RED editor and FlowFuse Dashboard displayed side by side" src="dashboard-sample.png?raw=true" />
 

@@ -6,12 +6,26 @@
 <link rel="stylesheet" href="./terminal/xterm.css">
 <style>
 body { display: flex; flex-direction: column; height: 100dvh; margin: 0; font: 16px system-ui; color: #202124; background: #fafafa }
-header { flex: none; overflow-x: auto; white-space: nowrap; min-height: 49px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 18px; border-bottom: 1px solid #ccc }
+header { flex: none; overflow-x: auto; white-space: nowrap; min-height: 49px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 18px; border-bottom: 1px solid #ccc }
 #session-info { display: flex; flex: none; align-items: baseline; gap: 10px }
 #status:empty { display: none }
 #versions, #wisp-status { font-size: 0.85rem; color: #5f6368 }
 #guest-drop { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; border: 1px dashed #666; border-radius: 4px; padding: 4px 8px; font-size: .85rem }
-#editor-actions { display: flex; flex: none; gap: 8px }
+#environment-open { flex: none; font-weight: 600 }
+#editor-actions { position: fixed; inset: 44px auto auto 18px; margin: 0; padding: 5px; width: min(23rem, calc(100vw - 36px)); max-height: calc(100dvh - 56px); overflow: auto; border: 1px solid #aeb9c7; border-radius: 8px; background: white; box-shadow: 0 8px 24px #15223830 }
+#editor-actions button { display: block; width: 100%; padding: 8px 10px; text-align: start; border: 0; border-radius: 4px; background: none; font: inherit }
+#editor-actions button:not(:disabled):hover, #editor-actions button:focus-visible { background: #edf3fa }
+#editor-actions .menu-heading { margin: 4px 10px; color: #49586b; font-size: .8rem; font-weight: 650 }
+#editor-actions hr { border: 0; border-top: 1px solid #d9dfe7; margin: 4px 0 }
+.environment-dialog { box-sizing: border-box; width: min(650px, 94vw); max-height: 90dvh; padding: 20px 24px; border: 1px solid #8796aa; border-radius: 8px }
+.environment-dialog::backdrop { background: #0004 }
+.environment-dialog h2 { margin: 0 0 12px; font-size: 1.2rem }
+.environment-dialog p { line-height: 1.5 }
+.environment-dialog code { overflow-wrap: anywhere }
+.environment-dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px }
+.help-entry { margin-top: 14px; border-top: 1px solid #d9dfe7; padding-top: 10px }
+.help-entry p { margin: 6px 0 }
+#help-copy-status { min-height: 1.4em }
 iframe { display: block; width: 100%; flex: 1; min-height: 0; border: 0 }
 #tailnet-dialog { box-sizing: border-box; width: min(640px, 94vw); padding: 20px 24px; border: 1px solid #596478; border-radius: 8px }
 #tailnet-dialog::backdrop { background: #0004 }
@@ -29,22 +43,56 @@ iframe { display: block; width: 100%; flex: 1; min-height: 0; border: 0 }
 #terminal-screen { flex: 1; min-height: 0; padding: 0 12px 10px }
 </style>
 <header>
+  <button id="environment-open" type="button" popovertarget="editor-actions">Actions ▾</button>
   <div id="session-info">
     <span id="status" role="status">Starting Node-RED…</span>
     <span id="versions"></span>
     <span id="wisp-status" role="status"></span>
     <span id="guest-drop" role="status" hidden></span>
   </div>
-  <div id="editor-actions">
-    <button id="tailnet-open" type="button" aria-haspopup="dialog">Tailscale</button>
-    <button id="backup" type="button" disabled>Backup</button>
-    <button id="restore" type="button">Restore</button>
-    <input id="restore-file" type="file" accept=".gz,.tgz" hidden>
+</header>
+<div id="editor-actions" popover>
+  <div role="group" aria-labelledby="menu-unkernel">
+    <p class="menu-heading" id="menu-unkernel">unkernel</p>
+    <button id="open-terminal" type="button" aria-haspopup="dialog" disabled>Terminal</button>
+    <button id="tailnet-open" type="button" aria-haspopup="dialog">Tailscale settings…</button>
+  </div>
+  <hr>
+  <div role="group" aria-labelledby="menu-node-red">
+    <p class="menu-heading" id="menu-node-red">Node-RED</p>
     <button id="open-dashboard" type="button" disabled>Open Dashboard</button>
     <button id="reload-editor" type="button" disabled>Reload editor</button>
-    <button id="open-terminal" type="button" aria-haspopup="dialog" disabled>Terminal</button>
+    <button id="backup-open" type="button" aria-haspopup="dialog">Node-RED Backup &amp; Restore…</button>
   </div>
-</header>
+  <hr>
+  <button id="help-open" type="button" aria-haspopup="dialog">Help…</button>
+</div>
+<dialog id="backup-dialog" class="environment-dialog" aria-labelledby="backup-title">
+  <h2 id="backup-title">Node-RED Backup &amp; Restore</h2>
+  <p id="backup-description"></p>
+  <input id="restore-file" type="file" accept=".gz,.tgz" hidden>
+  <footer>
+    <button id="backup" type="button" disabled>Backup</button>
+    <button id="restore" type="button">Restore</button>
+    <form method="dialog"><button id="backup-close">Close</button></form>
+  </footer>
+</dialog>
+<dialog id="help-dialog" class="environment-dialog" aria-labelledby="help-title">
+  <h2 id="help-title">unkernel Environment Help</h2>
+  <p id="help-intro"></p>
+  <div class="help-entry">
+    <strong><code>?wisp=&lt;URL&gt;</code></strong>
+    <p id="help-wisp"></p>
+    <button type="button" data-parameter="wisp">Copy example URL</button>
+  </div>
+  <div class="help-entry">
+    <strong><code>?tailnet=test-a</code></strong>
+    <p id="help-tailnet"></p>
+    <button type="button" data-parameter="tailnet">Copy example URL</button>
+  </div>
+  <p id="help-copy-status" role="status"></p>
+  <footer><form method="dialog"><button id="help-close">Close</button></form></footer>
+</dialog>
 <dialog id="tailnet-dialog" aria-labelledby="tailnet-title">
   <h2 id="tailnet-title">Tailscale settings</h2>
   <div class="tailnet-fields">
@@ -76,16 +124,7 @@ iframe { display: block; width: 100%; flex: 1; min-height: 0; border: 0 }
   </div>
   <div id="terminal-screen"></div>
 </dialog>
-<script>
-if (/^ja(?:-|$)/i.test(navigator.language)) {
-  document.documentElement.lang = 'ja';
-  document.querySelector('#status').textContent = 'Node-RED を起動しています…';
-  document.querySelector('#open-dashboard').textContent = 'ダッシュボードを開く';
-  document.querySelector('#reload-editor').textContent = 'エディターを再読み込み';
-  document.querySelector('#open-terminal').textContent = 'ターミナル';
-  document.querySelector('#terminal-title').textContent = 'ゲストのターミナル';
-  document.querySelector('#close-terminal').textContent = '閉じる';
-}
-</script>
-<script type="module" src="./boot.js?v=tailnet-12"></script>
+
+<script type="module" src="./environment-menu.js?v=3"></script>
+<script type="module" src="./boot.js?v=menu-1"></script>
 </html>

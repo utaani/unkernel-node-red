@@ -1,6 +1,6 @@
 import { createKernel } from './sdk-v0261129/web.mjs';
 import { enableFileDrop } from './file-drop.js?v=2';
-import { prepareTailnetGuest, setupTailnet } from './tailnet.js?v=11';
+import { prepareTailnetGuest, setupTailnet } from './tailnet.js?v=menu-1';
 import { enableTerminal } from './terminal/session.js';
 
 const versions = document.querySelector('#versions');
