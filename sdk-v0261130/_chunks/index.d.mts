@@ -7078,11 +7078,18 @@ export declare const GL_PORT = 1019;
 export declare const GL_FORWARDER: readonly string[];
 export interface GlOptions {
   /**
-   * The wasm renderer: the emscripten module virgl.mjs (with virgl.wasm
-   * next to it). Default: the one next to the SDK's web entry
-   * (dist/virgl.mjs, export `unkernel/virgl.mjs`).
+   * The wasm renderer: the emscripten module virgl.mjs. Default: the one
+   * next to the SDK's web entry (dist/virgl.mjs, export
+   * `unkernel/virgl.mjs`).
    */
   module?: string | URL;
+  /**
+   * The module's virgl.wasm. Default: with the default `module`, the one
+   * next to the SDK's web entry (dist/virgl.wasm, which the web entry
+   * names by `new URL(..., import.meta.url)`, so that bundlers emit it);
+   * with a `module` of your own, the virgl.wasm next to that module.
+   */
+  wasm?: string | URL;
   /**
    * A vtest renderer of your own (gl/bridge/README.md, The renderer in the
    * page) in place of the wasm module, initialized here; works on any
@@ -7219,8 +7226,8 @@ declare class GlLoader {
   readonly status: GlRendererStatus;
   /** The first renderer (the first load). */
   readonly loaded: Promise<GlCore>;
-  /** `failed`: it cannot be had at all (no WebGL2 context when probed), so load() rejects with that. */
-  constructor(url: string, log: (msg: string) => void, eager: boolean, failed?: string);
+  /** `wasm`: the module's virgl.wasm, if not the one next to it. `failed`: it cannot be had at all (no WebGL2 context when probed), so load() rejects with that. */
+  constructor(url: string, wasm: string | undefined, log: (msg: string) => void, eager: boolean, failed?: string);
   load(): Promise<GlCore>;
   /**
    * The renderer to use now: the first load (started if need be), the

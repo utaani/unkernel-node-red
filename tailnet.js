@@ -85,6 +85,7 @@ export function setupTailnet(localize, allowReload) {
   const message = document.querySelector('#tailnet-status');
   const dnsName = document.querySelector('#tailnet-dns');
   const auth = document.querySelector('#tailnet-login');
+  const loginHelp = document.querySelector('#tailnet-login-help');
   const exit = document.querySelector('#tailnet-exit');
   const npmStatus = document.querySelector('#tailnet-npm');
   const retryNpm = document.querySelector('#tailnet-npm-retry');
@@ -101,7 +102,8 @@ export function setupTailnet(localize, allowReload) {
   let updating = false;
   const t = localize;
 
-  button.textContent = t('Tailscale 設定…', 'Tailscale settings…');
+  loginHelp.textContent = t('端末名を入力して「接続して再起動」を押します。再起動後に「Tailscale」を開き直し、表示されたログインリンクから認証してください。', 'Enter a device name and select Connect and restart. After restarting, reopen Tailscale settings and follow the sign-in link when it appears.');
+  button.textContent = 'Tailscale';
   document.querySelector('#tailnet-title').textContent = t('Tailscale 設定', 'Tailscale settings');
   document.querySelector('#tailnet-dns-label').textContent = t('Tailscale DNS 名', 'Tailscale DNS name');
   document.querySelector('#tailnet-status-label').textContent = t('状態', 'Status');
@@ -222,8 +224,9 @@ export function setupTailnet(localize, allowReload) {
       void syncNpm();
       dnsName.textContent = info.name || '—';
       if (running) auth.hidden = true;
+      loginHelp.hidden = running || !auth.hidden;
       message.textContent = [info.state, ...info.addresses, info.exitNode?.reason].filter(Boolean).join(' · ');
-      button.textContent = running ? 'Tailscale ✓' : t('Tailscale 設定…', 'Tailscale settings…');
+      button.textContent = running ? 'Tailscale ✓' : 'Tailscale';
       const usable = info.exitNodes.filter(node => node.address && node.online !== false);
       const options = [new Option(t('使用しない', 'None'), '')];
       for (const node of usable) options.push(new Option(node.hostname || node.name || node.address, node.address));

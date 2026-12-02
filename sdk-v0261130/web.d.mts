@@ -942,10 +942,16 @@ export declare function openWebUsbByKey(key: UsbDeviceKey): Promise<UsbBackend |
 export declare const bundledKernelUrl: URL;
 /**
  * The guest GL renderer (createKernel({ gl: true })): virglrenderer compiled
- * to wasm, an emscripten module with virgl.wasm next to it, both next to
- * this module. Imported only when `gl` asks for it.
+ * to wasm, an emscripten module next to this module. Imported only when
+ * `gl` asks for it.
  */
 export declare const bundledGlUrl: URL;
+/**
+ * The GL renderer's wasm (virgl.wasm), next to this module. Named here, not
+ * only by virgl.mjs, so that bundlers emit it too (they copy virgl.mjs as an
+ * asset and do not look inside it); the SDK hands it to the module.
+ */
+export declare const bundledGlWasmUrl: URL;
 /**
  * The guest Vulkan renderer's SPIR-V to WGSL translator
  * (createKernel({ vk: true })), next to this module. Fetched only at the

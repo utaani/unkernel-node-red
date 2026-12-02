@@ -21,9 +21,11 @@ const labels = {
   'backup-close': t('閉じる', 'Close'),
   'help-open': t('ヘルプ…', 'Help…'),
   'help-title': t('unkernel 環境のヘルプ', 'unkernel Environment Help'),
-  'help-intro': t('通常は URL を開くだけで起動します。接続先を指定するときは、次の引数を使えます。', 'Open the URL to start normally. Use these parameters to configure a connection.'),
+  'help-intro': t('通常は URL を開くだけで起動します。接続先の指定やクリーン起動には、次の引数を使えます。', 'Open the URL to start normally. Use these parameters to configure a connection or start clean.'),
   'help-wisp': t('外向き通信に使う Wisp リレーを指定します。wss://、またはローカルホストの ws:// が使えます。', 'Sets the Wisp relay for outbound connections. Use wss://, or ws:// for a loopback relay.'),
   'help-tailnet': t('このタブで使う Tailscale の端末名を指定します。初回は Tailscale 設定からログインしてください。', 'Sets the Tailscale device name for this tab. Sign in from Tailscale settings the first time.'),
+  'help-fresh': t('この起動では保存済みの初期状態を使わず、空の Node-RED を起動します。', 'Start with an empty Node-RED without using the saved initial state for this launch.'),
+  'help-fresh-all': t('空の Node-RED を起動し、カーネルと配布イメージも取得し直します。', 'Start with an empty Node-RED and fetch the kernel and images again.'),
   'help-close': t('閉じる', 'Close'),
 };
 for (const [id, label] of Object.entries(labels)) byId(id).textContent = label;
@@ -48,7 +50,7 @@ for (const button of help.querySelectorAll('[data-parameter]')) {
   button.addEventListener('click', async () => {
     const url = new URL(location.pathname, location.origin);
     const parameter = button.dataset.parameter;
-    url.searchParams.set(parameter, examples[parameter]);
+    url.searchParams.set(parameter, button.dataset.value ?? examples[parameter]);
     try {
       await navigator.clipboard.writeText(url.href);
       byId('help-copy-status').textContent = t('URL をコピーしました。', 'URL copied.');

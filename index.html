@@ -8,7 +8,8 @@
 body { display: flex; flex-direction: column; height: 100dvh; margin: 0; font: 16px system-ui; color: #202124; background: #fafafa }
 header { flex: none; overflow-x: auto; white-space: nowrap; min-height: 49px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 18px; border-bottom: 1px solid #ccc }
 #session-info { display: flex; flex: none; align-items: baseline; gap: 10px }
-#status:empty { display: none }
+#startup-notice { font-size: .85rem; color: #5f6368 }
+#startup-notice:empty, #status:empty { display: none }
 #versions, #wisp-status { font-size: 0.85rem; color: #5f6368 }
 #guest-drop { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; border: 1px dashed #666; border-radius: 4px; padding: 4px 8px; font-size: .85rem }
 #environment-open { flex: none; font-weight: 600 }
@@ -45,6 +46,7 @@ iframe { display: block; width: 100%; flex: 1; min-height: 0; border: 0 }
 <header>
   <button id="environment-open" type="button" popovertarget="editor-actions">Actions ▾</button>
   <div id="session-info">
+    <span id="startup-notice" role="status"></span>
     <span id="status" role="status">Starting Node-RED…</span>
     <span id="versions"></span>
     <span id="wisp-status" role="status"></span>
@@ -90,11 +92,22 @@ iframe { display: block; width: 100%; flex: 1; min-height: 0; border: 0 }
     <p id="help-tailnet"></p>
     <button type="button" data-parameter="tailnet">Copy example URL</button>
   </div>
+  <div class="help-entry">
+    <strong><code>?fresh=1</code></strong>
+    <p id="help-fresh"></p>
+    <button type="button" data-parameter="fresh" data-value="1">Copy example URL</button>
+  </div>
+  <div class="help-entry">
+    <strong><code>?fresh=all</code></strong>
+    <p id="help-fresh-all"></p>
+    <button type="button" data-parameter="fresh" data-value="all">Copy example URL</button>
+  </div>
   <p id="help-copy-status" role="status"></p>
   <footer><form method="dialog"><button id="help-close">Close</button></form></footer>
 </dialog>
 <dialog id="tailnet-dialog" aria-labelledby="tailnet-title">
   <h2 id="tailnet-title">Tailscale settings</h2>
+  <p id="tailnet-login-help">Enter a device name and select Connect and restart. After restarting, reopen Tailscale settings and follow the sign-in link when it appears.</p>
   <div class="tailnet-fields">
     <span id="tailnet-dns-label">Tailscale DNS name</span><span id="tailnet-dns">—</span>
     <span id="tailnet-status-label">Status</span><span id="tailnet-status" role="status"></span>
@@ -125,6 +138,6 @@ iframe { display: block; width: 100%; flex: 1; min-height: 0; border: 0 }
   <div id="terminal-screen"></div>
 </dialog>
 
-<script type="module" src="./environment-menu.js?v=3"></script>
-<script type="module" src="./boot.js?v=menu-1"></script>
+<script type="module" src="./environment-menu.js?v=startup-menu-1"></script>
+<script type="module" src="./boot.js?v=startup-menu-1"></script>
 </html>

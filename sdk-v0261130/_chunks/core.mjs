@@ -11713,7 +11713,7 @@ function rendererAttrs(module) {
 		preserveDrawingBuffer: false
 	} : WEBGL_ATTRS;
 }
-async function loadGlCore(url, log) {
+async function loadGlCore(url, wasm, log) {
 	if (typeof OffscreenCanvas !== "function") throw new Error("no OffscreenCanvas here, so no WebGL2");
 	const mod = await import(
 		/* @vite-ignore */
@@ -11722,7 +11722,8 @@ async function loadGlCore(url, log) {
 	const say = (s) => log(`[gl] virgl: ${s}`);
 	const Module = await mod.default({
 		print: say,
-		printErr: say
+		printErr: say,
+		...wasm ? { locateFile: (p) => p.endsWith(".wasm") ? wasm : p } : {}
 	});
 	const gl = new OffscreenCanvas(1, 1).getContext("webgl2", rendererAttrs(Module));
 	if (!gl) throw new Error("no WebGL2 context (OffscreenCanvas.getContext(\"webgl2\") gave none)");
@@ -11764,6 +11765,7 @@ var GlLoader = class {
 	status;
 	loaded;
 	#url;
+	#wasm;
 	#log;
 	#settle;
 	#started = false;
@@ -11772,8 +11774,9 @@ var GlLoader = class {
 	#renewing = null;
 	#renewFailedAt = -1e400;
 	#onLost = /* @__PURE__ */ new Set();
-	constructor(url, log, eager, failed) {
+	constructor(url, wasm, log, eager, failed) {
 		this.#url = url;
+		this.#wasm = wasm;
 		this.#log = log;
 		this.status = {
 			state: failed ? "failed" : "idle",
@@ -11803,7 +11806,7 @@ var GlLoader = class {
 		st.state = "loading";
 		st.startedAt = t0;
 		if (!st.eager) this.#log("[host] gl: the guest's first GL use: loading the renderer (virgl.mjs, virgl.wasm, a WebGL2 context)");
-		loadGlCore(this.#url, this.#log).then((c) => {
+		loadGlCore(this.#url, this.#wasm, this.#log).then((c) => {
 			st.loadMs = performance.now() - t0;
 			this.#up(c);
 			this.#log(`[host] gl: renderer loaded in ${(st.loadMs / 1e3).toFixed(2)} s: ${st.what}; ${st.webgl}`);
@@ -11829,7 +11832,7 @@ var GlLoader = class {
 		st.state = "loading";
 		st.startedAt = t0;
 		this.#log("[host] gl: a GL program after the WebGL2 context was lost: making a new renderer (a new module instance on a new WebGL2 context)");
-		const p = loadGlCore(this.#url, this.#log).then((n) => {
+		const p = loadGlCore(this.#url, this.#wasm, this.#log).then((n) => {
 			st.loadMs = performance.now() - t0;
 			st.renewals++;
 			this.#up(n);
@@ -11973,7 +11976,8 @@ function webglName(gl) {
 function prepareGl(opt, gpu, vsock, defaultModule, log, restoring = false) {
 	if (!opt) return void 0;
 	const opts = opt === true ? {} : opt;
-	const module = opts.module ?? defaultModule;
+	const module = opts.module ?? defaultModule?.module;
+	const wasm = opts.wasm ?? (opts.module ? void 0 : defaultModule?.wasm);
 	if (opts.renderer) {
 		if (gpu) log("[host] gpu: 2D only: gl.renderer is a vtest renderer, which virtio-gpu cannot use");
 		if (!vsock) {
@@ -12000,7 +12004,7 @@ function prepareGl(opt, gpu, vsock, defaultModule, log, restoring = false) {
 		const ms = (performance.now() - t0).toFixed(1);
 		log(failed ? `[host] gl: ${failed} (probed in ${ms} ms): no renderer` : `[host] gl: WebGL2 is there (probed in ${ms} ms); the renderer loads on the guest's first GL use`);
 	}
-	const loader = new GlLoader(String(module), log, eager, failed || void 0);
+	const loader = new GlLoader(String(module), wasm === void 0 ? void 0 : String(wasm), log, eager, failed || void 0);
 	if (eager) loader.load().catch(() => {});
 	if (!gpu) return {
 		opts,
