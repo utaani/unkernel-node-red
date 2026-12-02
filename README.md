@@ -24,7 +24,7 @@ Fast startup also works with `?tailnet=<device-name>` when no Wisp relay is conf
 
 Use `?fresh=1` to start without the saved initial state, or `?fresh=all` to also fetch the runtime images again. See **Actions → Help** for example URLs.
 
-To keep your flows, settings, and installed nodes, choose **Actions → Node-RED Backup & Restore… → Backup**.
+Fast startup saves the initial state of the unkernel virtual machine with an empty Node-RED instance running. To keep your Node-RED flows, settings, and installed nodes, use **Actions → Node-RED Backup & Restore… → Backup**, described below.
 
 ## How it works
 
