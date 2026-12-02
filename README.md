@@ -16,10 +16,19 @@ This demo uses [unkernel](https://github.com/pithings/unkernel) to run [Node-RED
 
 Your changes are saved in the session running in that tab. Reloading the entire demo page starts a fresh session. To keep your flows, export them as JSON from the Node-RED menu. To save installed nodes and settings as well, choose **Actions → Node-RED Backup & Restore → Backup**.
 
+## Fast startup
+
+On the first launch, the app saves a running, empty Node-RED environment in your browser. When you reopen the page in the same browser profile, it automatically starts from that saved initial state. If no compatible initial state is available, the app creates a new one.
+
+Fast startup also works with `?tailnet=<device-name>` when no Wisp relay is configured. Each device name has its own saved initial state, so you can start different devices in separate windows at the same time. With `?wisp=`, the app starts normally.
+
+Use `?fresh=1` to start without the saved initial state, or `?fresh=all` to also fetch the runtime images again. See **Actions → Help** for example URLs.
+
+To keep your flows, settings, and installed nodes, choose **Actions → Node-RED Backup & Restore… → Backup**.
+
 ## How it works
 
 - The demo starts [unkernel `v0.3.0-261202-b033dc7`](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261202-b033dc7) in a Web Worker and mounts `alpine.erofs` as the Alpine root filesystem. It loads Node-RED 5.0.10 and Node.js 24.22.3 from a compressed ext4 image.
-- The first launch stores an empty initial state in this browser to speed up later launches. See Actions → Help for clean-start URL parameters. Use Backup to save your work.
 - The parent page keeps the guest's Web Worker running and opens the Node-RED editor in an iframe with its own URL. The editor loads JavaScript, CSS, and the flow API relative to that URL.
 - The service worker forwards HTTP requests under `editor/<session-id>/` to the tab that started the guest. The parent page then uses unkernel's `vm.fetch()` to send them to Node-RED in the guest. The editor receives live notifications from the guest's WebSocket through HTTP polling.
 - **Actions → Reload editor** reloads the iframe. The guest keeps running, so deployed flows and installed nodes remain available. Deploy or export any pending edits first.
