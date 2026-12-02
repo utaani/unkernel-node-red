@@ -4,6 +4,7 @@ Changes to the public browser demo, grouped by commit date.
 
 ## 2026-12-02
 
+- Enabled fast startup with Tailscale when no Wisp relay is configured. Each device name gets its own saved initial state, so different devices can resume concurrently. ([8c5405c](https://github.com/utaani/unkernel-node-red/commit/8c5405c378c57e32f2719d8ee1bb1ddf04c291d2))
 - Added automatic fast startup from a browser-local initial snapshot, clean-start URL options in the bilingual Actions help, and updated the bundled Alpine runtime to unkernel `v0.3.0-261130-3ef745b`. ([cef39c1](https://github.com/utaani/unkernel-node-red/commit/cef39c158d9ee69083463084385aeca599e869fd))
 - Grouped browser controls in an Actions menu with unkernel and Node-RED sections, added bilingual startup help for connection URLs, and updated both READMEs and screenshots. ([04dc135](https://github.com/utaani/unkernel-node-red/commit/04dc135ad127c58a1589c6530297d024a194861b))
 
