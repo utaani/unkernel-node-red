@@ -11,7 +11,6 @@ header { flex: none; overflow-x: auto; white-space: nowrap; min-height: 49px; bo
 #startup-notice { font-size: .85rem; color: #5f6368 }
 #startup-notice:empty, #status:empty { display: none }
 #versions, #wisp-status { font-size: 0.85rem; color: #5f6368 }
-#guest-drop { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; border: 1px dashed #666; border-radius: 4px; padding: 4px 8px; font-size: .85rem }
 #environment-open { flex: none; font-weight: 600 }
 #editor-actions { position: fixed; inset: 44px auto auto 18px; margin: 0; padding: 5px; width: min(23rem, calc(100vw - 36px)); max-height: calc(100dvh - 56px); overflow: auto; border: 1px solid #aeb9c7; border-radius: 8px; background: white; box-shadow: 0 8px 24px #15223830 }
 #editor-actions button { display: block; width: 100%; padding: 8px 10px; text-align: start; border: 0; border-radius: 4px; background: none; font: inherit }
@@ -37,11 +36,16 @@ iframe { display: block; width: 100%; flex: 1; min-height: 0; border: 0 }
 .tailnet-fields > span:has(+ #tailnet-login[hidden]) { display: none }
 .tailnet-npm-row, .tailnet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 18px }
 #tailnet-close { margin-inline-start: auto }
-#terminal-dialog { box-sizing: border-box; width: min(900px, 94vw); height: min(520px, 86dvh); padding: 0; border: 1px solid #666; color: #fff; background: #151515 }
-#terminal-dialog::backdrop { background: #0006 }
-#terminal-dialog[open] { display: flex; flex-direction: column }
-#terminal-toolbar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px }
-#terminal-screen { flex: 1; min-height: 0; padding: 0 12px 10px }
+#terminal-panel { box-sizing: border-box; display: flex; flex-direction: column; flex: 0 0 auto; height: var(--terminal-height, 38dvh); min-height: min(140px, 55dvh); max-height: 82dvh; background: #151b24; color: #ecf0f6 }
+#terminal-panel[hidden] { display: none }
+#terminal-resize { display: grid; place-items: center; min-height: 18px; touch-action: none; cursor: ns-resize; background: #e5eaf1; color: #425472; border-block: 1px solid #bac5d5 }
+#terminal-resize::after { content: ''; width: 22px; height: 4px; border-block: 1px solid currentColor }
+#terminal-resize:focus-visible { outline: 2px solid #2368ac; outline-offset: -2px }
+body.terminal-resizing iframe { pointer-events: none }
+body.terminal-resizing { cursor: ns-resize; user-select: none }
+#terminal-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid #3d485b }
+#terminal-toolbar button { color: inherit; background: transparent; border: 1px solid #758196; border-radius: 4px; padding: 3px 9px }
+#terminal-screen { flex: 1; min-height: 0; min-width: 0; padding: 6px 12px }
 </style>
 <header>
   <button id="environment-open" type="button" popovertarget="editor-actions">Actions ▾</button>
@@ -50,13 +54,12 @@ iframe { display: block; width: 100%; flex: 1; min-height: 0; border: 0 }
     <span id="status" role="status">Starting Node-RED…</span>
     <span id="versions"></span>
     <span id="wisp-status" role="status"></span>
-    <span id="guest-drop" role="status" hidden></span>
   </div>
 </header>
 <div id="editor-actions" popover>
   <div role="group" aria-labelledby="menu-unkernel">
     <p class="menu-heading" id="menu-unkernel">unkernel</p>
-    <button id="open-terminal" type="button" aria-haspopup="dialog" disabled>Terminal</button>
+    <button id="open-terminal" type="button" aria-controls="terminal-panel" aria-expanded="false" disabled>Terminal</button>
     <button id="tailnet-open" type="button" aria-haspopup="dialog">Tailscale settings…</button>
   </div>
   <hr>
@@ -130,14 +133,35 @@ iframe { display: block; width: 100%; flex: 1; min-height: 0; border: 0 }
     <button id="tailnet-close" type="button">Close</button>
   </form>
 </dialog>
-<dialog id="terminal-dialog" aria-labelledby="terminal-title">
+<section id="terminal-panel" aria-labelledby="terminal-title" hidden>
+  <div id="terminal-resize" role="separator" aria-orientation="horizontal" aria-controls="terminal-panel" tabindex="0"></div>
   <div id="terminal-toolbar">
     <strong id="terminal-title">Guest terminal</strong>
-    <form method="dialog"><button id="close-terminal">Close</button></form>
+    <div>
+      <button id="popout-terminal" type="button">Open in new window</button>
+      <button id="close-terminal" type="button">Close</button>
+    </div>
   </div>
+  <div id="terminal-popup-status" role="status" hidden></div>
   <div id="terminal-screen"></div>
-</dialog>
+</section>
 
-<script type="module" src="./environment-menu.js?v=startup-menu-1"></script>
-<script type="module" src="./boot.js?v=b033dc7-check-1"></script>
+<template id="terminal-popup-template">
+  <style>
+    body { margin: 0; background: #151b24; color: #ecf0f6; font: 15px system-ui; }
+    main { box-sizing: border-box; height: 100dvh; display: flex; flex-direction: column; }
+    header { padding: 8px 12px; border-bottom: 1px solid #3d485b; }
+    #guest-drop { margin-top: 5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    #popup-screen { flex: 1; min-height: 0; padding: 6px 12px; }
+  </style>
+  <main>
+    <header>
+      <strong id="popup-title"></strong>
+      <div id="guest-drop" role="status" hidden></div>
+    </header>
+    <div id="popup-screen"></div>
+  </main>
+</template>
+<script type="module" src="./environment-menu.js?v=terminal-panel-4"></script>
+<script type="module" src="./boot.js?v=terminal-panel-4"></script>
 </html>

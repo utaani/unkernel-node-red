@@ -13,25 +13,25 @@ cat > "$destination"
 printf '%s\n' "$destination"
 `;
 
-export function enableFileDrop(vm, localize) {
-  const status = document.querySelector('#guest-drop');
+export function enableFileDrop(vm, localize, popup) {
+  const status = popup.document.querySelector('#guest-drop');
   function showStatus(message) {
     status.textContent = message;
     status.title = message;
   }
-  showStatus(localize('ファイルをドロップ', 'Drop files'));
+  showStatus(localize('ここにファイルをドロップ（1ファイル最大 16 MiB）', 'Drop files here (up to 16 MiB per file)'));
   status.hidden = false;
   let busy = false;
   let exited = false;
   vm.exited.then(() => { exited = true; });
 
   const isFileDrag = event => event.dataTransfer?.types.includes('Files');
-  window.addEventListener('dragover', event => {
+  popup.addEventListener('dragover', event => {
     if (!isFileDrag(event)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = busy || exited ? 'none' : 'copy';
   });
-  window.addEventListener('drop', async event => {
+  popup.addEventListener('drop', async event => {
     if (!isFileDrag(event)) return;
     event.preventDefault();
     if (busy || exited) return;

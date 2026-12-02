@@ -1,7 +1,6 @@
 import { createKernel } from './sdk-v0261202/web.mjs';
-import { enableFileDrop } from './file-drop.js?v=2';
 import { prepareTailnetGuest, setupTailnet } from './tailnet.js?v=startup-menu-1';
-import { enableTerminal } from './terminal/session.js';
+import { enableTerminal } from './terminal/session.js?v=panel-4';
 
 const versions = document.querySelector('#versions');
 const unkernelVersion = 'v0.3.0-261202-b033dc7';
@@ -319,9 +318,8 @@ async function boot(backupFile, fallback = false, tailnetOptions) {
       startupNotice.textContent = localize('保存済みの初期状態から起動しました。', 'Started from the saved initial state.');
     }, { once: true });
   }
-  document.body.append(editor);
+  document.querySelector('#terminal-panel').before(editor);
   enableTerminal(vm, localize);
-  enableFileDrop(vm, localize);
   window.addEventListener('beforeunload', confirmPageExit);
   backupButton.disabled = false;
   backupButton.addEventListener('click', async () => {

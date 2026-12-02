@@ -42,7 +42,7 @@ Open **Actions ▾** at the upper left of the toolbar. The menu groups the guest
 
 ### Terminal
 
-Choose **Actions → Terminal** to open a shell in the running Alpine Linux guest. For example, run `uname -m` to check its architecture. Click **Close** to return to the editor.
+Choose **Actions → Terminal** to open a shell below the editor. Drag the handle at the top of the panel to resize it. Choose **Open in new window** to open a second shell in the same guest. If that window is already open, the button focuses it.
 
 ### Tailscale
 
@@ -74,9 +74,9 @@ Choose **Actions → Help…** for the supported `wisp` and `tailnet` URL parame
 
 ### Upload files to the guest
 
-Once Node-RED starts, drag files from your computer onto **Drop files** in the toolbar above the editor. Each file can be up to 16 MiB. The demo saves each file under `~/Downloads/drop.YYYYMMDDhhmmss/` in the guest, using UTC for the timestamp and adding a suffix if the folder name is already in use.
+Open **Actions → Terminal → Open in new window**, then drop files into that window. Each file can be up to 16 MiB. The demo saves each file under `~/Downloads/drop.YYYYMMDDhhmmss/` in the guest, using UTC for the timestamp and adding a suffix if the folder name is already in use.
 
-Hover over the save message to see the full path. You can use that absolute path in a Node-RED **File in** node. Dropped files are stored outside `/data/user` and are excluded from Node-RED backups.
+The terminal window shows the full save path. You can use that absolute path in a Node-RED **File in** node. Dropped files are stored outside `/data/user` and are excluded from Node-RED backups.
 
 ## Connect the guest to the internet through a Wisp relay
 

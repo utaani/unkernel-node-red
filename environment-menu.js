@@ -40,7 +40,7 @@ menu.addEventListener('click', event => {
 backup.addEventListener('click', event => {
   if (['backup', 'restore'].includes(event.target.id)) backup.close();
 });
-for (const id of ['backup-dialog', 'help-dialog', 'tailnet-dialog', 'terminal-dialog']) {
+for (const id of ['backup-dialog', 'help-dialog', 'tailnet-dialog']) {
   byId(id).addEventListener('close', () => trigger.focus());
 }
 
