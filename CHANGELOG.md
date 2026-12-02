@@ -2,6 +2,10 @@
 
 Changes to the public browser demo, grouped by commit date.
 
+## 2026-12-03
+
+- Updated the bundled SDK and Alpine image to unkernel `v0.3.0-261202-b033dc7`. Fast startup saves a new initial state for this release, including Tailscale device profiles. ([7d726ab](https://github.com/utaani/unkernel-node-red/commit/7d726ab559bf88b86ae7889001d7adafa225f8fb))
+
 ## 2026-12-02
 
 - Enabled fast startup with Tailscale when no Wisp relay is configured. Each device name gets its own saved initial state, so different devices can resume concurrently. ([8c5405c](https://github.com/utaani/unkernel-node-red/commit/8c5405c378c57e32f2719d8ee1bb1ddf04c291d2))
