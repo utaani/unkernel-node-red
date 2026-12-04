@@ -54,6 +54,18 @@ Traffic within the tailnet works without a Wisp relay. Select an available exit 
 
 Before clicking **Connect and restart** or **Disconnect and restart**, back up any flows and installed nodes you want to keep.
 
+#### Open the editor from another device on your tailnet
+
+Once connected to Tailscale, you can open the Node-RED flow editor from another device on the same tailnet using the guest's Tailscale IP address.
+
+1. In the browser running Node-RED, open **Actions → Tailscale settings…** and select **Enable direct editor access**.
+2. On the other device, open the displayed URL, `http://<guest Tailscale IP>:1880/`.
+3. When prompted, enter `editor` as the username and the password shown in Tailscale settings.
+
+<img alt="Tailscale settings after direct editor access is enabled" src="tailnet-editor-en.png?raw=true" />
+
+Direct access is off by default. Select **Disable direct editor access** when you are done. A new password is generated each time you enable access. Disabling access or restarting the guest invalidates it.
+
 ### Open Dashboard
 
 After installing [FlowFuse Dashboard](https://dashboard.flowfuse.com/) and deploying a dashboard, choose **Actions → Open Dashboard** to open the dashboard in a new tab.
