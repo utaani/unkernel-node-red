@@ -2,6 +2,10 @@
 
 Changes to the public browser demo, grouped by commit date.
 
+## 2026-12-04
+
+- Added opt-in access to the Node-RED editor at the guest Tailscale IP, protected by a per-session password. ([4fb162d](https://github.com/utaani/unkernel-node-red/commit/4fb162da261c3f068d1d3ce8615a234438681d3b))
+
 ## 2026-12-03
 
 - Moved the guest terminal into a resizable panel below the editor, added a separate terminal window, and moved drag-and-drop uploads into that window. ([53371d4](https://github.com/utaani/unkernel-node-red/commit/53371d488a44f65032586b0cfd002fe3d87583a8))
