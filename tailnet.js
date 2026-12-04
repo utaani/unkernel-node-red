@@ -1,21 +1,91 @@
-const guestTestServer = `
+const guestTestServer = String.raw`
 const http = require('node:http');
 const { networkInterfaces } = require('node:os');
 const testPath = '/api/tailnet-test';
-const server = http.createServer((request, response) => {
-  if (request.method !== 'GET' || request.url !== testPath) {
-    response.writeHead(404).end();
-    return;
+const fs = require('node:fs');
+const net = require('node:net');
+const { timingSafeEqual } = require('node:crypto');
+const passwordFile = '/tmp/node-red-tailnet-editor-password';
+const upgraded = new Set();
+let lastPassword;
+function password() {
+  let current;
+  try { current = fs.readFileSync(passwordFile, 'utf8'); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  if (current !== lastPassword) {
+    for (const socket of upgraded) socket.destroy();
+    lastPassword = current;
   }
-  const upstream = http.get('http://127.0.0.1:1880' + testPath, { timeout: 5000 }, incoming => {
-    response.writeHead(incoming.statusCode, { 'Content-Type': 'text/plain' });
+  return current;
+}
+function access(request, secret) {
+  const host = server.address()?.address + ':1880';
+  if (request.headers.host !== host ||
+      (request.headers.origin && request.headers.origin !== 'http://' + host) ||
+      request.headers['sec-fetch-site'] === 'cross-site') return 403;
+  const expected = Buffer.from('Basic ' + Buffer.from('editor:' + secret).toString('base64'));
+  const actual = Buffer.from(request.headers.authorization || '');
+  return actual.length === expected.length && timingSafeEqual(actual, expected) ? 200 : 401;
+}
+function headers(request) {
+  const result = { ...request.headers };
+  delete result.authorization;
+  return result;
+}
+const server = http.createServer((request, response) => {
+  const probe = request.method === 'GET' && request.url === testPath;
+  if (!probe) {
+    const secret = password();
+    const code = secret ? access(request, secret) : 404;
+    if (code !== 200) {
+      if (code === 401) response.setHeader('WWW-Authenticate', 'Basic realm="Node-RED tailnet"');
+      response.writeHead(code, { 'Cache-Control': 'no-store' }).end();
+      return;
+    }
+  }
+  const upstream = http.request({
+    hostname: '127.0.0.1', port: 1880, path: request.url,
+    method: request.method, headers: headers(request), timeout: 30000,
+  }, incoming => {
+    response.writeHead(incoming.statusCode, { ...incoming.headers, 'cache-control': 'no-store' });
     incoming.pipe(response);
   });
   upstream.on('timeout', () => upstream.destroy());
-  upstream.on('error', () => response.writeHead(502).end());
+  upstream.on('error', () => {
+    if (response.headersSent) response.destroy();
+    else response.writeHead(502).end();
+  });
+  response.on('close', () => upstream.destroy());
+  request.pipe(upstream);
+});
+server.on('upgrade', (request, socket, head) => {
+  const secret = password();
+  if (!secret || access(request, secret) !== 200 ||
+      request.headers.upgrade?.toLowerCase() !== 'websocket') {
+    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+    return;
+  }
+  upgraded.add(socket);
+  const upstream = net.connect(1880, '127.0.0.1', () => {
+    const lines = ['GET ' + request.url + ' HTTP/1.1'];
+    for (const [key, value] of Object.entries(headers(request))) {
+      for (const item of [value].flat()) lines.push(key + ': ' + item);
+    }
+    upstream.write(lines.join('\r\n') + '\r\n\r\n');
+    if (head.length) upstream.write(head);
+    socket.pipe(upstream).pipe(socket);
+  });
+  upstream.on('error', () => socket.destroy());
+  upstream.on('close', () => socket.destroy());
+  socket.on('error', () => upstream.destroy());
+  socket.on('close', () => {
+    upgraded.delete(socket);
+    upstream.destroy();
+  });
 });
 
 function updateListener() {
+  password();
   const address = networkInterfaces().tailscale0?.find(entry => entry.family === 'IPv4')?.address;
   if (server.address()?.address !== address) {
     if (server.listening) {
@@ -89,6 +159,12 @@ export function setupTailnet(localize, allowReload) {
   const exit = document.querySelector('#tailnet-exit');
   const npmStatus = document.querySelector('#tailnet-npm');
   const retryNpm = document.querySelector('#tailnet-npm-retry');
+  const editorToggle = document.querySelector('#tailnet-editor-toggle');
+  const editorStatus = document.querySelector('#tailnet-editor-status');
+  const editorLink = document.querySelector('#tailnet-editor-url');
+  let editorAddress;
+  let editorPassword;
+  let changingEditor = false;
   const name = new URLSearchParams(location.search).get('tailnet');
   let client;
   let previous;
@@ -102,6 +178,42 @@ export function setupTailnet(localize, allowReload) {
   let updating = false;
   const t = localize;
 
+  function showEditorAccess() {
+    editorToggle.disabled = changingEditor || !guest || (!editorAddress && !editorPassword);
+    editorToggle.textContent = editorPassword
+      ? t('エディターへの直接アクセスを停止', 'Disable direct editor access')
+      : t('エディターへの直接アクセスを許可', 'Enable direct editor access');
+    editorLink.hidden = !editorPassword || !editorAddress;
+    if (!editorLink.hidden) {
+      editorLink.href = 'http://' + editorAddress + ':1880/';
+      editorLink.textContent = editorLink.href;
+    }
+  }
+  showEditorAccess();
+  editorToggle.addEventListener('click', async () => {
+    const vm = guest;
+    if (!vm || changingEditor) return;
+    changingEditor = true;
+    showEditorAccess();
+    try {
+      if (editorPassword) {
+        await guestShell(vm, 'rm -f /tmp/node-red-tailnet-editor-password');
+        editorPassword = undefined;
+        editorStatus.textContent = '';
+      } else if (editorAddress) {
+        const secret = crypto.randomUUID().replaceAll('-', '');
+        await guestShell(vm, 'umask 077; cat > /tmp/node-red-tailnet-editor-password.tmp && mv /tmp/node-red-tailnet-editor-password.tmp /tmp/node-red-tailnet-editor-password', [], new TextEncoder().encode(secret));
+        if (guest !== vm) return;
+        editorPassword = secret;
+        editorStatus.textContent = t('ユーザー名: editor　パスワード: ', 'Username: editor · Password: ') + secret;
+      }
+    } catch (error) {
+      if (guest === vm) editorStatus.textContent = t('設定できませんでした。', 'Could not change access. ') + error.message;
+    } finally {
+      changingEditor = false;
+      showEditorAccess();
+    }
+  });
   loginHelp.textContent = t('端末名を入力して「接続して再起動」を押します。再起動後に「Tailscale」を開き直し、表示されたログインリンクから認証してください。', 'Enter a device name and select Connect and restart. After restarting, reopen Tailscale settings and follow the sign-in link when it appears.');
   button.textContent = 'Tailscale';
   document.querySelector('#tailnet-title').textContent = t('Tailscale 設定', 'Tailscale settings');
@@ -220,6 +332,8 @@ export function setupTailnet(localize, allowReload) {
     if (event.type === 'status') {
       const info = event.status;
       const running = info.state === 'running';
+      editorAddress = running ? info.addresses.find(address => /^(?:\d{1,3}\.){3}\d{1,3}(?:\/32)?$/.test(address))?.split('/')[0] : undefined;
+      showEditorAccess();
       route = info.exitNode?.usable ? 'exit:' + info.exitNode.selected : currentExit || !wispEnabled ? 'offline' : 'wisp';
       void syncNpm();
       dnsName.textContent = info.name || '—';
@@ -265,6 +379,10 @@ export function setupTailnet(localize, allowReload) {
 
   function close() {
     locked = false;
+    guest = undefined;
+    editorPassword = undefined;
+    editorStatus.textContent = '';
+    showEditorAccess();
     release?.();
   }
 
@@ -273,6 +391,7 @@ export function setupTailnet(localize, allowReload) {
     vm.exited.then(close);
   }, guestReady(vm) {
     guest = vm;
+    showEditorAccess();
     void syncNpm();
   } };
 }

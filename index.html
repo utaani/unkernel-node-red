@@ -127,6 +127,11 @@ body.terminal-resizing { cursor: ns-resize; user-select: none }
     <span id="tailnet-npm" role="status">npm: —</span>
     <button id="tailnet-npm-retry" type="button" disabled>Check npm via Exit Node</button>
   </div>
+  <div class="tailnet-npm-row">
+    <button id="tailnet-editor-toggle" type="button" disabled></button>
+    <a id="tailnet-editor-url" target="_blank" rel="noopener noreferrer" hidden></a>
+    <span id="tailnet-editor-status" role="status" style="overflow-wrap:anywhere"></span>
+  </div>
   <form id="tailnet-form" class="tailnet-actions">
     <button id="tailnet-start">Connect and restart</button>
     <button id="tailnet-off" type="button">Disconnect and restart</button>
@@ -163,5 +168,5 @@ body.terminal-resizing { cursor: ns-resize; user-select: none }
   </main>
 </template>
 <script type="module" src="./environment-menu.js?v=terminal-panel-4"></script>
-<script type="module" src="./boot.js?v=terminal-panel-4"></script>
+<script type="module" src="./boot.js?v=tailnet-editor-1"></script>
 </html>

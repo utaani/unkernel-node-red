@@ -1,5 +1,5 @@
 import { createKernel } from './sdk-v0261202/web.mjs';
-import { prepareTailnetGuest, setupTailnet } from './tailnet.js?v=startup-menu-1';
+import { prepareTailnetGuest, setupTailnet } from './tailnet.js?v=editor-1';
 import { enableTerminal } from './terminal/session.js?v=panel-4';
 
 const versions = document.querySelector('#versions');
@@ -169,7 +169,7 @@ async function boot(backupFile, fallback = false, tailnetOptions) {
   let releaseAutomatic;
   let automaticDirectories;
   let seedAutomatically = false;
-  const automaticDisk = tailscale ? 'startup-tailnet-b033dc7-data3-768m-1cpu-' + tailscale.hostname : defaultAutomaticDisk;
+  const automaticDisk = tailscale ? 'startup-tailnet-b033dc7-editor1-data3-768m-1cpu-' + tailscale.hostname : defaultAutomaticDisk;
   const automaticReadyKey = automaticDisk + ':ready';
   const autoEligible = !fallback && !cleanStart && !backupFile && !wispEnabled
     && (tailscale || !argumentsFromUrl.has('tailnet'));
