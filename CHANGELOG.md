@@ -4,6 +4,7 @@ Changes to the public browser demo, grouped by commit date.
 
 ## 2026-12-04
 
+- Documented direct editor access over Tailscale in both READMEs and included localized screenshots. ([9a7f78a](https://github.com/utaani/unkernel-node-red/commit/9a7f78a937733711c0acedc2950f1bd153a96e12))
 - Added opt-in access to the Node-RED editor at the guest Tailscale IP, protected by a per-session password. ([4fb162d](https://github.com/utaani/unkernel-node-red/commit/4fb162da261c3f068d1d3ce8615a234438681d3b))
 
 ## 2026-12-03
