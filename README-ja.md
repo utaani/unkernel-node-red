@@ -8,6 +8,8 @@
 
 [unkernel](https://github.com/pithings/unkernel) を使って、[Node-RED](https://github.com/node-red/node-red) をブラウザ内で起動するデモです。GitHub Pages が配信するファイルを読み込むと、空の Node-RED エディターが開きます。Node-RED は閲覧者のブラウザ内で動作し、サーバーを用意せずに Node-RED を試せます。
 
+つくった経緯： [unkernelでNode-REDを動かす](https://qiita.com/utaani/items/79ca3be5d833e2695c62)
+
 ## 試し方
 
 1. WebAssembly JSPI に対応するブラウザでデモを開きます。Chromium 156 で動作を確認しています。デスクトップ版の Chrome と Edge は 137 以降、Firefox は 153 以降、Safari は 27 以降で JSPI に対応しています。JSPI が利用できない環境では起動できません。 [ブラウザごとの JSPI 対応状況](https://web-platform-dx.github.io/web-features-explorer/features/wasm-jspi/)
