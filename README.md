@@ -82,6 +82,8 @@ To continue from a backup, open the same dialog, click **Restore**, and select t
 
 ### Startup options
 
+Open the published page as usual to start with the default settings. To change a setting, add a startup option to the page URL. For example, open [`https://utaani.github.io/unkernel-node-red/?cpus=2`](https://utaani.github.io/unkernel-node-red/?cpus=2) to request two CPUs. Start the first option with `?` and separate additional options with `&`, as in `?cpus=2&fresh=1`.
+
 - `?wisp=<URL>` sets the Wisp relay for outbound connections.
 - `?tailnet=<device-name>` selects the Tailscale device name for this tab.
 - `?fresh=1` starts with an empty guest. `?fresh=all` also fetches the kernel and runtime images again.

@@ -82,6 +82,8 @@ Node-REDにカスタムノード [FlowFuse Dashboard](https://dashboard.flowfuse
 
 ### 起動オプション
 
+通常は公開ページの URL をそのまま開くだけで起動します。設定を変えたいときは、URL の末尾に起動オプションを付けて開きます。たとえば、2 CPU を指定するには [`https://utaani.github.io/unkernel-node-red/?cpus=2`](https://utaani.github.io/unkernel-node-red/?cpus=2) を開きます。最初のオプションは `?`、2つ目以降は `&` でつなぎます（例 `?cpus=2&fresh=1`）。
+
 - `?wisp=<URL>` で、外向き通信に使う Wisp リレーを指定します。
 - `?tailnet=端末名` で、このタブの Tailscale 端末名を指定します。
 - `?fresh=1` で空のゲストを起動します。`?fresh=all` ではカーネルと配布イメージも取得し直します。
