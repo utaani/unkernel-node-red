@@ -4,6 +4,7 @@ Changes to the public browser demo, grouped by commit date.
 
 ## 2026-12-08
 
+- Added complete URL examples and explained how to combine startup options in both READMEs. ([7d88727](https://github.com/utaani/unkernel-node-red/commit/7d88727b41d66d413d40897fd754e771c383405a))
 - Updated to unkernel `v0.3.0-261207-8a09fc1` and added `cpus=1|2`, actual CPU reporting, separate fast-start states, and a bilingual startup options guide. ([385d4d1](https://github.com/utaani/unkernel-node-red/commit/385d4d1a3bf02e452abad5964a774897c6c621ce))
 
 ## 2026-12-04
