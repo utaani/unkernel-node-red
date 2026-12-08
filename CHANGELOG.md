@@ -4,6 +4,7 @@ Changes to the public browser demo, grouped by commit date.
 
 ## 2026-12-09
 
+- Document the guest save and restore commands in both Actions menu guides and link directly to the localized menu screenshots. ([b1b919b](https://github.com/utaani/unkernel-node-red/commit/b1b919be3e270fbcb2357d2e512dd49b5c51218c))
 - Add portable guest archives with local browser restoration, saved CPU and network settings, and illustrated English and Japanese instructions. ([40cb452](https://github.com/utaani/unkernel-node-red/commit/40cb452cecf83e06964cb58d40bf9be88f2cbde2))
 
 ## 2026-12-08
