@@ -86,6 +86,19 @@ Open **Actions → Node-RED Backup & Restore…**, then click **Backup** to save
 
 To continue from a backup, open the same dialog, click **Restore**, and select the archive you saved. The guest starts again in the same tab with the restored files. Startup may take a little while.
 
+### Save and restore a guest from a file
+
+Save the Alpine image, its matching unkernel runtime, and the guest’s writable disk together in a `.ukguest` file. Restoring the file boots the guest with its saved configuration and brings back deployed flows, installed nodes, and files written to disk. Running processes and undeployed editor changes are outside the scope of the archive.
+
+1. Deploy your flows and choose **Actions → Save guest to file…**. The guest stops during export.
+2. Choose **Actions → Restore guest from file…**, select the `.ukguest` file, and review its timestamp, CPU count, and network settings. To go straight to restore, open the demo with `?guestRestore=1` to skip booting an empty guest.
+
+   ![Review saved guest dialog showing the CPU count and network settings](guest-archive-review-en.png)
+
+3. Adjust the Wisp relay URL or Tailscale device name if needed, then choose **Restore this guest**. Tailscale device registration stays in the browser and can be reused in the same browser profile on the same site.
+
+Restore runs in your browser. The archive is never uploaded.
+
 ### Startup options
 
 Open the published page as usual to start with the default settings. To change a setting, add a startup option to the page URL. For example, open [`https://utaani.github.io/unkernel-node-red/?cpus=2`](https://utaani.github.io/unkernel-node-red/?cpus=2) to request two CPUs. Start the first option with `?` and separate additional options with `&`, as in `?cpus=2&fresh=1`.

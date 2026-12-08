@@ -144,8 +144,15 @@ printf 'offline=%s\n' "$1" > /tmp/node-red-tailnet.npmrc
 `, [String(!wispEnabled)]);
 }
 
-const storageKey = 'node-red-tailnet:' + location.pathname + ':';
-const validName = name => typeof name === 'string' && name !== 'null' && /^[a-z0-9][a-z0-9-]{0,31}$/.test(name);
+const profilePath = location.pathname.replace(/restored\/[a-f0-9]{32}\/(?:index\.html)?$/, '')
+  .replace(/index\.html$/, '');
+const storageKey = 'node-red-tailnet:' + profilePath + ':';
+export const validName = name => typeof name === 'string' && name !== 'null' && /^[a-z0-9][a-z0-9-]{0,31}$/.test(name);
+
+export async function tailnetProfileInUse(name) {
+  const { held } = await navigator.locks.query();
+  return held.some(lock => lock.name === storageKey + name);
+}
 
 export function setupTailnet(localize, allowReload) {
   const button = document.querySelector('#tailnet-open');
@@ -386,7 +393,7 @@ export function setupTailnet(localize, allowReload) {
     release?.();
   }
 
-  return { options, close, attach(vm) {
+  return { options, close, ownsProfile: other => locked && name === other, attach(vm) {
     client = vm.tailscale;
     vm.exited.then(close);
   }, guestReady(vm) {

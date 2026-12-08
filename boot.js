@@ -1,5 +1,7 @@
+import { siteRoot, workerURL as workerUrl } from './browser-restore.js';
+import { parseWispRelay, prepareGuestArchive, setupGuestArchive, trackGuestProcess } from './guest-archive.js?v=browser-2';
 import { createKernel } from './sdk-v0261207/web.mjs';
-import { prepareTailnetGuest, setupTailnet } from './tailnet.js?v=editor-1';
+import { prepareTailnetGuest, setupTailnet } from './tailnet.js?v=archive-1';
 import { enableTerminal } from './terminal/session.js?v=panel-4';
 
 const versions = document.querySelector('#versions');
@@ -17,6 +19,12 @@ const tailnet = setupTailnet(localize, () => {
     'Restarting discards this guest’s current work. Restart?'))) return false;
   window.removeEventListener('beforeunload', confirmPageExit);
   return true;
+});
+
+const archive = setupGuestArchive({
+  localize, status, getGuest: () => vm,
+  ownsTailnetProfile: name => tailnet.ownsProfile(name),
+  leaveGuest: () => window.removeEventListener('beforeunload', confirmPageExit),
 });
 
 function confirmPageExit(event) {
@@ -84,8 +92,16 @@ startupNotice.textContent = reloadImages
   : cleanStart
     ? localize('fresh=1：初期状態から起動します。', 'fresh=1: starting a clean guest.')
     : '';
-const cpuOption = argumentsFromUrl.get('cpus');
-const workerUrl = new URL('./sw.js?v=node-pages-1', location.href);
+let savedCpus;
+if (location.pathname !== siteRoot.pathname && /\/restored\/[a-f0-9]{32}\//.test(location.pathname)) {
+  const response = await fetch('./saved-config.json', { cache: 'no-store' });
+  if (response.ok) {
+    const config = await response.json();
+    if (config.cpus === 1 || config.cpus === 2) savedCpus = config.cpus;
+  }
+}
+const cpuOption = savedCpus === undefined ? argumentsFromUrl.get('cpus') : String(savedCpus);
+
 async function prepareCpuIsolation() {
   if (cpuOption !== '2' || globalThis.crossOriginIsolated || !navigator.serviceWorker) return false;
   const key = 'unkernel-cpu-isolation:' + location.pathname;
@@ -118,7 +134,7 @@ const cpuStatus = document.querySelector('#cpu-status');
 if (cpuOption !== null && cpuOption !== '1' && cpuOption !== '2') {
   cpuStatus.textContent = localize('cpus は 1 または 2 を指定してください。', 'Use cpus=1 or cpus=2.');
 }
-const diskVersion = '8a09fc1-data3-768m-' + configuredCpus + 'cpu';
+const diskVersion = '8a09fc1-data3-768m-archive1-' + configuredCpus + 'cpu';
 const defaultAutomaticDisk = 'startup-autoclean-' + diskVersion;
 
 async function lockAutomaticDisk(automaticDisk) {
@@ -167,23 +183,18 @@ async function boot(backupFile, attempt, retry, context) {
   const downloadAgain = reloadImages || retry;
   const relay = new URLSearchParams(location.search).get('wisp');
   const wispStatus = document.querySelector('#wisp-status');
-  let net;
-  if (relay) {
-    wispStatus.textContent = localize('Wisp リレー: URL エラー', 'Wisp relay: invalid URL');
-    const endpoint = new URL(relay);
-    const local = ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname);
-    if (endpoint.username || endpoint.password ||
-        (endpoint.protocol !== 'wss:' && !(local && endpoint.protocol === 'ws:'))) {
-      throw new Error(localize('Wisp の URL には wss:// を使ってください。', 'Use wss:// for the Wisp URL.'));
-    }
-    net = { kind: 'net', backend: { kind: 'wisp', servers: endpoint.href } };
-  }
+  const endpoint = parseWispRelay(relay ?? '', localize);
+  let net = endpoint ? { kind: 'net', backend: { kind: 'wisp', servers: endpoint } } : undefined;
   const wispEnabled = Boolean(net);
   wispStatus.textContent = wispEnabled
     ? localize('Wisp リレー: 設定済み', 'Wisp relay: configured')
     : localize('Wisp リレー: 未設定', 'Wisp relay: not configured');
   context.tailnetOptions ??= await tailnet.options(wispEnabled);
   const { tailscale, onTailscale } = context.tailnetOptions;
+  if (argumentsFromUrl.has('tailnet') && !tailscale) {
+    throw new Error(localize('Tailscale の端末名を使用できません。別タブで使用中か、端末名が無効です。',
+      'The Tailscale device name is unavailable or invalid.'));
+  }
   if (tailscale) {
     net ??= { kind: 'net', backend: { kind: 'wisp', servers: [] } };
     net.tailscale = tailscale;
@@ -209,10 +220,10 @@ async function boot(backupFile, attempt, retry, context) {
   let restore;
   let automaticDirectories;
   let seedAutomatically = false;
-  const automaticDisk = tailscale ? 'startup-tailnet-8a09fc1-editor1-data3-768m-' + configuredCpus + 'cpu-' + tailscale.hostname : defaultAutomaticDisk;
+  const automaticDisk = tailscale ? 'startup-tailnet-8a09fc1-editor1-data3-768m-archive1-' + configuredCpus + 'cpu-' + tailscale.hostname : defaultAutomaticDisk;
   const automaticReadyKey = automaticDisk + ':ready';
-  const autoEligible = !retry && fresh !== '1' && !backupFile && !wispEnabled
-    && (tailscale || !argumentsFromUrl.has('tailnet'));
+  const autoEligible = savedCpus === undefined && !retry && fresh !== '1' &&
+    !backupFile && !wispEnabled && (tailscale || !argumentsFromUrl.has('tailnet'));
   if (autoEligible) {
     const releaseAutomatic = await lockAutomaticDisk(automaticDisk);
     if (!releaseAutomatic) {
@@ -280,9 +291,13 @@ async function boot(backupFile, attempt, retry, context) {
     },
   });
   vm = await startKernel(restore, seedNet);
+  if (savedCpus !== undefined && vm.stats().cpus !== requestedCpus) {
+    throw new Error(localize('要求した CPU 数でゲストを起動できませんでした。', 'The guest could not start with the required CPU count.'));
+  }
   if (!restoring) {
     globalThis.demoBootLog = () => output;
     if (backupFile) await restoreUserData(backupFile);
+    await prepareGuestArchive(vm);
     const ready = new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(output.slice(-700))), 240000);
       vm.onOutput(() => {
@@ -298,9 +313,11 @@ async function boot(backupFile, attempt, retry, context) {
     });
     if (tailscale) {
       await prepareTailnetGuest(vm, wispEnabled);
-      vm.write('LD_LIBRARY_PATH=/data/runtime/usr/lib /data/runtime/usr/bin/node /tmp/node-red-tailnet-test.cjs & npm_config_userconfig=/tmp/node-red-tailnet.npmrc npm_config_maxsockets=4 sh /tmp/start-node-red-tailnet\n');
+      vm.write('LD_LIBRARY_PATH=/data/runtime/usr/lib /data/runtime/usr/bin/node /tmp/node-red-tailnet-test.cjs & ' +
+        'npm_config_userconfig=/tmp/node-red-tailnet.npmrc npm_config_maxsockets=4 ' +
+        trackGuestProcess.replace('/data/start-guest', '/tmp/start-node-red-tailnet'));
     } else {
-      vm.write(wispEnabled ? 'npm_config_offline=false npm_config_maxsockets=4 sh /data/start-guest\n' : 'sh /data/start-guest\n');
+      vm.write(wispEnabled ? 'npm_config_offline=false ' + trackGuestProcess : trackGuestProcess);
     }
     await ready;
   }
@@ -354,7 +371,7 @@ async function boot(backupFile, attempt, retry, context) {
   }
   const editor = document.createElement('iframe');
   editor.title = localize('Node-RED エディター', 'Node-RED editor');
-  const editorUrl = './editor/' + instance + '/';
+  const editorUrl = new URL('editor/' + instance + '/', siteRoot).href;
   editor.src = editorUrl;
   status.textContent = '';
   if (restoring) {
@@ -363,6 +380,7 @@ async function boot(backupFile, attempt, retry, context) {
     }, { once: true });
   }
   document.querySelector('#terminal-panel').before(editor);
+  archive.enable();
   enableTerminal(vm, localize);
   window.addEventListener('beforeunload', confirmPageExit);
   backupButton.disabled = false;
@@ -462,7 +480,7 @@ async function checkNodeRed() {
   let lastError;
   while (!signal.aborted) {
     try {
-      const response = await fetch('./editor/' + instance + '/flows', { cache: 'no-store', signal });
+      const response = await fetch(new URL('editor/' + instance + '/flows', siteRoot), { cache: 'no-store', signal });
       if (response.ok) {
         if (Array.isArray(await response.json())) return;
         throw new Error('Invalid Node-RED flow list');
@@ -478,6 +496,15 @@ async function checkNodeRed() {
 }
 
 async function start(file) {
+  if (location.pathname !== siteRoot.pathname && /\/restored\/[a-f0-9]{32}\//.test(location.pathname) && savedCpus === undefined) {
+    status.textContent = localize('保存時の CPU 構成を読み込めませんでした。', 'Could not read the saved CPU configuration.');
+    return;
+  }
+  if (savedCpus !== undefined && configuredCpus !== requestedCpus) {
+    status.textContent = localize('このブラウザでは 2 CPU に必要なクロスオリジン分離を有効にできませんでした。',
+      'Cross-origin isolation required for two CPUs could not be enabled.');
+    return;
+  }
   const context = {};
   for (const retry of [false, true]) {
     const attempt = {};
@@ -588,6 +615,9 @@ if (!reloadingForIsolation && restoreId && restoreId !== '1') {
   });
 } else if (restoreId === '1') {
   status.textContent = localize('「リストア」を押してバックアップを選択してください。', 'Click Restore to select your backup.');
+} else if (pageUrl.searchParams.get('guestRestore') === '1') {
+  status.textContent = localize('「操作」から「ファイルからゲストを復元…」を選んでください。',
+    'Choose Actions → Restore guest from file….');
 } else if (!reloadingForIsolation) {
   start();
 }

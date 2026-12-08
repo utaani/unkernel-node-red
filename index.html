@@ -22,6 +22,9 @@ header { flex: none; overflow-x: auto; white-space: nowrap; min-height: 49px; bo
 .environment-dialog h2 { margin: 0 0 12px; font-size: 1.2rem }
 .environment-dialog p { line-height: 1.5 }
 .environment-dialog code { overflow-wrap: anywhere }
+#guest-restore-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px }
+#guest-restore-details dt { font-weight: 600 }
+#guest-restore-details dd { margin: 0; overflow-wrap: anywhere }
 .environment-dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px }
 .help-entry { margin-top: 14px; border-top: 1px solid #d9dfe7; padding-top: 10px }
 .help-entry p { margin: 6px 0 }
@@ -61,6 +64,8 @@ body.terminal-resizing { cursor: ns-resize; user-select: none }
   <div role="group" aria-labelledby="menu-unkernel">
     <p class="menu-heading" id="menu-unkernel">unkernel</p>
     <button id="open-terminal" type="button" aria-controls="terminal-panel" aria-expanded="false" disabled>Terminal</button>
+    <button id="guest-export" type="button" disabled>Save guest to file…</button>
+    <button id="guest-import" type="button">Restore guest from file…</button>
     <button id="tailnet-open" type="button" aria-haspopup="dialog">Tailscale settings…</button>
   </div>
   <hr>
@@ -74,6 +79,28 @@ body.terminal-resizing { cursor: ns-resize; user-select: none }
   <hr>
   <button id="help-open" type="button" aria-haspopup="dialog">Help…</button>
 </div>
+<input id="guest-archive" type="file" accept=".ukguest" hidden>
+<dialog id="guest-restore-dialog" class="environment-dialog" aria-labelledby="guest-restore-title">
+  <h2 id="guest-restore-title">Restore guest from file</h2>
+  <dl id="guest-restore-details"></dl>
+  <p>
+    <label for="guest-restore-wisp" id="guest-restore-wisp-label">Wisp relay for this restore</label>
+    <input id="guest-restore-wisp" type="text" inputmode="url" spellcheck="false"
+      autocomplete="off" placeholder="ws://127.0.0.1:18887/" style="box-sizing:border-box;width:100%">
+  </p>
+  <p>
+    <label for="guest-restore-tailnet" id="guest-restore-tailnet-label">Tailscale device name</label>
+    <input id="guest-restore-tailnet" type="text" maxlength="32" autocomplete="off" spellcheck="false"
+      style="box-sizing:border-box;width:100%">
+  </p>
+  <p id="guest-restore-network-note"></p>
+  <p id="guest-restore-notice"></p>
+  <p id="guest-restore-status" role="status"></p>
+  <footer>
+    <button id="guest-restore-cancel" type="button">Cancel</button>
+    <button id="guest-restore-confirm" type="button">Restore</button>
+  </footer>
+</dialog>
 <dialog id="backup-dialog" class="environment-dialog" aria-labelledby="backup-title">
   <h2 id="backup-title">Node-RED Backup &amp; Restore</h2>
   <p id="backup-description"></p>
@@ -175,5 +202,5 @@ body.terminal-resizing { cursor: ns-resize; user-select: none }
   </main>
 </template>
 <script type="module" src="./environment-menu.js?v=node-pages-1"></script>
-<script type="module" src="./boot.js?v=startup-recovery-4"></script>
+<script type="module" src="./boot.js?v=guest-export-browser-2"></script>
 </html>
