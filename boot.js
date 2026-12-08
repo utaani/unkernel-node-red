@@ -30,12 +30,17 @@ navigator.serviceWorker.addEventListener('message', async ({ data, ports }) => {
   try {
     const bridge = data.path.startsWith('/_comms/');
     const path = bridge ? data.path.slice('/_comms'.length) : data.path;
+    const nodeEndpoint = path.startsWith('/api/');
     const response = await vm.fetch('http://127.0.0.1:' + (bridge ? 1881 : 1880) + path, {
       method: data.method,
       headers: data.headers,
       body: data.body,
+      guestUserAgent: nodeEndpoint ? navigator.userAgent : undefined,
     });
-    const body = await response.arrayBuffer();
+    // Keep streaming Node-RED HTTP endpoints usable through the Service Worker.
+    const body = nodeEndpoint && response.body
+      ? response.body
+      : await response.arrayBuffer();
     port.postMessage({ status: response.status, headers: [...response.headers], body }, [body]);
   } catch (error) {
     port.postMessage({ error: error.message });
@@ -80,7 +85,7 @@ startupNotice.textContent = downloadAgain
     ? localize('fresh=1：初期状態から起動します。', 'fresh=1: starting a clean guest.')
     : '';
 const cpuOption = argumentsFromUrl.get('cpus');
-const workerUrl = new URL('./sw.js?v=cpus-pages-1', location.href);
+const workerUrl = new URL('./sw.js?v=node-pages-1', location.href);
 async function prepareCpuIsolation() {
   if (cpuOption !== '2' || globalThis.crossOriginIsolated || !navigator.serviceWorker) return false;
   const key = 'unkernel-cpu-isolation:' + location.pathname;
@@ -411,9 +416,30 @@ async function boot(backupFile, fallback = false, tailnetOptions) {
   });
 
   const openDashboard = document.querySelector('#open-dashboard');
+  const openNodePage = document.querySelector('#open-node-page');
+  const nodePageRoot = new URL('api/', editor.src);
   openDashboard.disabled = false;
+  openNodePage.disabled = false;
   openDashboard.addEventListener('click', () => {
-    window.open(new URL('api/dashboard/', editor.src).href, '_blank', 'noopener');
+    window.open(new URL('dashboard/', nodePageRoot).href, '_blank', 'noopener');
+  });
+  openNodePage.addEventListener('click', () => {
+    const path = window.prompt(localize(
+      'ノードに設定したパスを入力してください（例: /worldmap/）。',
+      'Enter the path configured in the node (for example, /worldmap/).',
+    ))?.trim();
+    if (!path) return;
+
+    const route = path.split(/[?#]/, 1)[0];
+    const target = new URL('./' + path.replace(/^\//, ''), nodePageRoot);
+    if (!route || /^(?:[a-z][a-z\d+.-]*:|\/\/)|\\|%2f|%5c/i.test(route) ||
+        !target.pathname.startsWith(nodePageRoot.pathname) || target.pathname === nodePageRoot.pathname) {
+      status.textContent = localize('ノードのパスを入力してください（例: /worldmap/）。',
+        'Enter a node path such as /worldmap/.');
+      return;
+    }
+    status.textContent = '';
+    window.open(target.href, '_blank', 'noopener');
   });
 
   const reloadEditor = document.querySelector('#reload-editor');
@@ -433,6 +459,7 @@ async function boot(backupFile, fallback = false, tailnetOptions) {
   vm.exited.then(() => {
     window.removeEventListener('beforeunload', confirmPageExit);
     openDashboard.disabled = true;
+    openNodePage.disabled = true;
     reloadEditor.disabled = true;
   });
 }

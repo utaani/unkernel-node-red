@@ -7261,7 +7261,12 @@ async function fetchOver(connect, input, init) {
 		else bodyBytes = new Uint8Array(await req.arrayBuffer());
 	}
 	let head = `${method} ${url.pathname}${url.search} HTTP/1.1\r\nHost: ${req.headers.get("host") ?? url.host}\r\n`;
-	for (const [name, value] of req.headers) {
+	// Chromium strips User-Agent from Request headers. This socket targets the local guest.
+	const headersToSend = new Headers(req.headers);
+	if (init?.guestUserAgent && !headersToSend.has("user-agent")) {
+		headersToSend.set("user-agent", init.guestUserAgent);
+	}
+	for (const [name, value] of headersToSend) {
 		if (name === "host" || SKIP_REQUEST.has(name)) continue;
 		head += `${name}: ${value}\r\n`;
 	}

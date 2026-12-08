@@ -36,7 +36,7 @@ Fast startup saves the initial state of the unkernel virtual machine with an emp
 
 ## Toolbar above the editor
 
-Open **Actions ▾** at the upper left of the toolbar. The menu groups the guest shell and Tailscale under **unkernel**, and the dashboard, editor reload, and backup and restore under **Node-RED**. The toolbar also shows the unkernel and Node-RED versions and the Wisp status.
+Open **Actions ▾** at the upper left of the toolbar. The menu groups the guest shell and Tailscale under **unkernel**, and Open Dashboard, Open Node Page…, editor reload, and backup and restore under **Node-RED**. The toolbar also shows the unkernel and Node-RED versions and the Wisp status.
 
 <img alt="Actions menu above the Node-RED editor, with unkernel and Node-RED sections" src="parent-windows-en.png?raw=true" />
 
@@ -69,6 +69,10 @@ Direct access is off by default. Select **Disable direct editor access** when yo
 ### Open Dashboard
 
 After installing [FlowFuse Dashboard](https://dashboard.flowfuse.com/) and deploying a dashboard, choose **Actions → Open Dashboard** to open the dashboard in a new tab.
+
+### Open Node Page…
+
+Choose **Actions → Open Node Page…** and enter the path configured in the node to open its page from the current guest in a new tab. See [Open a page served by a node](#open-a-page-served-by-a-node) for steps and path examples.
 
 ### Reload editor
 
@@ -158,11 +162,21 @@ In a Windows test using the Node.js Wisp relay, FlowFuse Dashboard 2 appeared in
 
 In this demo, **Manage palette** waits up to two minutes for the installation request to return. npm may keep running inside the guest after the request times out. Click **Install** once and wait for the result in the event log or the palette before trying again.
 
-**Actions → Open Dashboard** opens `editor/<session-id>/api/dashboard/` for the current session. If you use a different base path, edit the part after `/api/` in the new tab's URL. The **Open Dashboard** button in the Dashboard 2 sidebar opens a URL without the session ID, which returns a GitHub Pages 404 in this demo.
+**Actions → Open Dashboard** opens `editor/<session-id>/api/dashboard/` for the current session. If you use a different base path, enter it in **Actions → Open Node Page…**. The **Open Dashboard** button in the Dashboard 2 sidebar opens a URL without the session ID, which returns a GitHub Pages 404 in this demo.
 
 <img width="1282" height="929" alt="Node-RED editor and FlowFuse Dashboard displayed side by side" src="dashboard-sample.png?raw=true" />
 
 The screenshot shows the Node-RED editor and dashboard side by side using Microsoft Edge’s split screen feature.
+
+## Open a page served by a node
+
+Use the Actions menu to open pages served at their own paths by nodes such as Worldmap.
+
+1. Add the node to a flow, configure its page path, and deploy the flow.
+2. Choose **Actions → Open Node Page…**.
+3. Enter the path configured in the node. The default for Worldmap is `/worldmap/`. If you set the path to `/custom/maps`, enter `/custom/maps/`.
+
+The page opens in a new tab connected to the current guest. Keep the tab that started Node-RED open while using the page. Worldmap marker updates work over SockJS HTTP streaming. Nodes that require a native WebSocket connection need additional support.
 
 ## Current limitations on GitHub Pages
 

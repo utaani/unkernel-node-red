@@ -70,6 +70,13 @@ async function proxy(request, url) {
     });
     if (result.error) throw new Error(result.error);
     const headers = new Headers(result.headers);
+    const location = headers.get('location');
+    if (parts[0] === 'api' && result.status >= 300 && result.status < 400 && location?.startsWith('/api/')) {
+      const guestTarget = new URL(location, url.origin);
+      if (guestTarget.pathname.startsWith('/api/')) {
+        headers.set('location', new URL('.' + guestTarget.pathname + guestTarget.search + guestTarget.hash, key).href);
+      }
+    }
     if (request.mode === 'navigate' && entry.headers.get('X-Editor-Isolated') === '1') headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
     for (const name of ['content-length', 'transfer-encoding', 'connection', 'content-encoding']) headers.delete(name);
     let payload = result.body;

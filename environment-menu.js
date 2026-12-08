@@ -10,6 +10,7 @@ const labels = {
   status: t('Node-RED を起動しています…', 'Starting Node-RED…'),
   'tailnet-open': t('Tailscale 設定…', 'Tailscale settings…'),
   'open-dashboard': t('ダッシュボードを開く', 'Open Dashboard'),
+  'open-node-page': t('ノードのページを開く…', 'Open Node Page…'),
   'reload-editor': t('エディターを再読み込み', 'Reload editor'),
   'open-terminal': t('ターミナル', 'Terminal'),
   'terminal-title': t('ゲストのターミナル', 'Guest terminal'),
