@@ -38,9 +38,9 @@ Fast startup saves the initial state of the unkernel virtual machine with an emp
 
 ## Toolbar above the editor
 
-Open **Actions ▾** at the upper left of the toolbar. The menu groups the guest shell and Tailscale under **unkernel**, and Open Dashboard, Open Node Page…, editor reload, and backup and restore under **Node-RED**. The toolbar also shows the unkernel and Node-RED versions and the Wisp status.
+Open **Actions ▾** at the upper left of the toolbar. Under **unkernel**, you can open the terminal, choose **Save guest to file…** or **Restore guest from file…**, or open Tailscale settings. Under **Node-RED**, you can open the dashboard or a node page, reload the editor, or back up and restore the Node-RED environment. The toolbar shows the unkernel and Node-RED versions and the Wisp status.
 
-<img alt="Actions menu above the Node-RED editor, with unkernel and Node-RED sections" src="parent-windows-en.png?raw=true" />
+![Actions menu showing Save guest to file and Restore guest from file under unkernel](actions-menu-guest-en.png)
 
 ### Terminal
 
