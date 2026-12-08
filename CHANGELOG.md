@@ -2,6 +2,10 @@
 
 Changes to the public browser demo, grouped by commit date.
 
+## 2026-12-09
+
+- Add portable guest archives with local browser restoration, saved CPU and network settings, and illustrated English and Japanese instructions. ([40cb452](https://github.com/utaani/unkernel-node-red/commit/40cb452cecf83e06964cb58d40bf9be88f2cbde2))
+
 ## 2026-12-08
 
 - Retry failed startups once with fresh runtime files, show saving progress, and rebuild eligible fast-start states with `fresh=all`. ([452de19](https://github.com/utaani/unkernel-node-red/commit/452de19713fccd714e599da55d6fb95dce6adc03))
