@@ -5,15 +5,27 @@ self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('message', event => {
   if (!event.data?.instance || !event.ports[0]) return;
-  event.waitUntil(registerOwner(event.data.instance, event.source.id, event.ports[0]));
+  event.waitUntil(registerOwner(event.data.instance, event.source.id, event.ports[0], event.data.isolated));
 });
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (url.origin === self.location.origin && url.pathname.startsWith(prefix)) {
     event.respondWith(proxy(event.request, url));
+  } else if (event.request.mode === 'navigate' && url.searchParams.get('cpus') === '2' &&
+      (url.pathname === new URL(self.registration.scope).pathname ||
+       url.pathname === new URL('index.html', self.registration.scope).pathname)) {
+    event.respondWith(isolatedPage(event.request));
   }
 });
-async function registerOwner(instance, clientId, port) {
+async function isolatedPage(request) {
+  const response = await fetch(request);
+  if (!response.ok) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
+  return new Response(response.body, { status: response.status, headers });
+}
+async function registerOwner(instance, clientId, port, isolated) {
   try {
     const owners = await caches.open(ownerCache);
     const keys = await owners.keys();
@@ -22,7 +34,7 @@ async function registerOwner(instance, clientId, port) {
       const entry = await owners.match(key);
       if (entry && !live.has(await entry.text())) await owners.delete(key);
     }));
-    await owners.put(ownerKey(instance), new Response(clientId));
+    await owners.put(ownerKey(instance), new Response(clientId, { headers: isolated ? { 'X-Editor-Isolated': '1' } : {} }));
     port.postMessage('ready');
   } catch (error) {
     port.postMessage({ error: error.message });
@@ -58,6 +70,7 @@ async function proxy(request, url) {
     });
     if (result.error) throw new Error(result.error);
     const headers = new Headers(result.headers);
+    if (request.mode === 'navigate' && entry.headers.get('X-Editor-Isolated') === '1') headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
     for (const name of ['content-length', 'transfer-encoding', 'connection', 'content-encoding']) headers.delete(name);
     let payload = result.body;
     if (parts.join('/') === '' && headers.get('content-type')?.includes('text/html')) {

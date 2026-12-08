@@ -10,7 +10,7 @@ header { flex: none; overflow-x: auto; white-space: nowrap; min-height: 49px; bo
 #session-info { display: flex; flex: none; align-items: baseline; gap: 10px }
 #startup-notice { font-size: .85rem; color: #5f6368 }
 #startup-notice:empty, #status:empty { display: none }
-#versions, #wisp-status { font-size: 0.85rem; color: #5f6368 }
+#versions, #cpu-status, #wisp-status { font-size: 0.85rem; color: #5f6368 }
 #environment-open { flex: none; font-weight: 600 }
 #editor-actions { position: fixed; inset: 44px auto auto 18px; margin: 0; padding: 5px; width: min(23rem, calc(100vw - 36px)); max-height: calc(100dvh - 56px); overflow: auto; border: 1px solid #aeb9c7; border-radius: 8px; background: white; box-shadow: 0 8px 24px #15223830 }
 #editor-actions button { display: block; width: 100%; padding: 8px 10px; text-align: start; border: 0; border-radius: 4px; background: none; font: inherit }
@@ -53,6 +53,7 @@ body.terminal-resizing { cursor: ns-resize; user-select: none }
     <span id="startup-notice" role="status"></span>
     <span id="status" role="status">Starting Node-RED…</span>
     <span id="versions"></span>
+    <span id="cpu-status" role="status"></span>
     <span id="wisp-status" role="status"></span>
   </div>
 </header>
@@ -104,6 +105,11 @@ body.terminal-resizing { cursor: ns-resize; user-select: none }
     <strong><code>?fresh=all</code></strong>
     <p id="help-fresh-all"></p>
     <button type="button" data-parameter="fresh" data-value="all">Copy example URL</button>
+  </div>
+  <div class="help-entry">
+    <strong><code>?cpus=2</code></strong>
+    <p id="help-cpus"></p>
+    <button type="button" data-parameter="cpus" data-value="2">Copy example URL</button>
   </div>
   <p id="help-copy-status" role="status"></p>
   <footer><form method="dialog"><button id="help-close">Close</button></form></footer>
@@ -167,6 +173,6 @@ body.terminal-resizing { cursor: ns-resize; user-select: none }
     <div id="popup-screen"></div>
   </main>
 </template>
-<script type="module" src="./environment-menu.js?v=terminal-panel-4"></script>
-<script type="module" src="./boot.js?v=tailnet-editor-1"></script>
+<script type="module" src="./environment-menu.js?v=cpus-1"></script>
+<script type="module" src="./boot.js?v=cpus-pages-1"></script>
 </html>

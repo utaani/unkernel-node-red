@@ -1,9 +1,9 @@
-import { createKernel } from './sdk-v0261202/web.mjs';
+import { createKernel } from './sdk-v0261207/web.mjs';
 import { prepareTailnetGuest, setupTailnet } from './tailnet.js?v=editor-1';
 import { enableTerminal } from './terminal/session.js?v=panel-4';
 
 const versions = document.querySelector('#versions');
-const unkernelVersion = 'v0.3.0-261202-b033dc7';
+const unkernelVersion = 'v0.3.0-261207-8a09fc1';
 versions.textContent = 'unkernel ' + unkernelVersion;
 
 const status = document.querySelector('#status');
@@ -45,7 +45,7 @@ navigator.serviceWorker.addEventListener('message', async ({ data, ports }) => {
 async function registerEditorSession(registration) {
   const channel = new MessageChannel();
   const registered = new Promise(resolve => { channel.port1.onmessage = resolve; });
-  registration.active.postMessage({ instance }, [channel.port2]);
+  registration.active.postMessage({ instance, isolated: globalThis.crossOriginIsolated }, [channel.port2]);
   const { data: registrationResult } = await registered;
   channel.port1.close();
   if (registrationResult?.error) throw new Error(registrationResult.error);
@@ -79,7 +79,42 @@ startupNotice.textContent = downloadAgain
   : cleanStart
     ? localize('fresh=1：初期状態から起動します。', 'fresh=1: starting a clean guest.')
     : '';
-const defaultAutomaticDisk = 'startup-autoclean-b033dc7-data3-768m-1cpu';
+const cpuOption = argumentsFromUrl.get('cpus');
+const workerUrl = new URL('./sw.js?v=cpus-pages-1', location.href);
+async function prepareCpuIsolation() {
+  if (cpuOption !== '2' || globalThis.crossOriginIsolated || !navigator.serviceWorker) return false;
+  const key = 'unkernel-cpu-isolation:' + location.pathname;
+  try {
+    if (sessionStorage.getItem(key)) {
+      sessionStorage.removeItem(key);
+      return false;
+    }
+    await navigator.serviceWorker.register(workerUrl);
+    for (let attempt = 0; attempt < 40; attempt++) {
+      if (navigator.serviceWorker.controller?.scriptURL === workerUrl.href) {
+        sessionStorage.setItem(key, '1');
+        location.reload();
+        return true;
+      }
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+  } catch (error) {
+    console.warn('Could not enable CPU isolation:', error);
+  }
+  return false;
+}
+const reloadingForIsolation = await prepareCpuIsolation();
+if (globalThis.crossOriginIsolated) {
+  try { sessionStorage.removeItem('unkernel-cpu-isolation:' + location.pathname); } catch {}
+}
+const requestedCpus = cpuOption === '2' ? 2 : 1;
+const configuredCpus = globalThis.crossOriginIsolated ? requestedCpus : 1;
+const cpuStatus = document.querySelector('#cpu-status');
+if (cpuOption !== null && cpuOption !== '1' && cpuOption !== '2') {
+  cpuStatus.textContent = localize('cpus は 1 または 2 を指定してください。', 'Use cpus=1 or cpus=2.');
+}
+const diskVersion = '8a09fc1-data3-768m-' + configuredCpus + 'cpu';
+const defaultAutomaticDisk = 'startup-autoclean-' + diskVersion;
 
 async function lockAutomaticDisk(automaticDisk) {
   if (!navigator.locks) throw new Error('Web Locks API unavailable');
@@ -147,7 +182,7 @@ async function boot(backupFile, fallback = false, tailnetOptions) {
     net ??= { kind: 'net', backend: { kind: 'wisp', servers: [] } };
     net.tailscale = tailscale;
   }
-  const registration = await navigator.serviceWorker.register('./sw.js');
+  const registration = await navigator.serviceWorker.register(workerUrl);
   await navigator.serviceWorker.ready;
   const fetchOptions = downloadAgain ? { cache: 'reload' } : undefined;
   async function fetchImage(file) {
@@ -156,11 +191,11 @@ async function boot(backupFile, fallback = false, tailnetOptions) {
     return image;
   }
   let restoring = false;
-  const alpineUrl = new URL('./alpine.erofs?v=b033dc7', location.href);
+  const alpineUrl = new URL('./alpine.erofs?v=8a09fc1', location.href);
   const [image, alpine, wasm] = await Promise.all([
     fetchImage('./node-red.kwsparse.gz?v=3'),
     downloadAgain ? fetchImage(alpineUrl) : undefined,
-    downloadAgain ? fetchImage('./sdk-v0261202/unkernel.wasm') : undefined,
+    downloadAgain ? fetchImage('./sdk-v0261207/unkernel.wasm') : undefined,
   ]);
   const disk = { kind: 'data', name: 'node-red-aarch64-data', mode: 'snapshot',
     template: new Uint8Array(await image.arrayBuffer()) };
@@ -169,7 +204,7 @@ async function boot(backupFile, fallback = false, tailnetOptions) {
   let releaseAutomatic;
   let automaticDirectories;
   let seedAutomatically = false;
-  const automaticDisk = tailscale ? 'startup-tailnet-b033dc7-editor1-data3-768m-1cpu-' + tailscale.hostname : defaultAutomaticDisk;
+  const automaticDisk = tailscale ? 'startup-tailnet-8a09fc1-editor1-data3-768m-' + configuredCpus + 'cpu-' + tailscale.hostname : defaultAutomaticDisk;
   const automaticReadyKey = automaticDisk + ':ready';
   const autoEligible = !fallback && !cleanStart && !backupFile && !wispEnabled
     && (tailscale || !argumentsFromUrl.has('tailnet'));
@@ -232,7 +267,7 @@ async function boot(backupFile, fallback = false, tailnetOptions) {
     ? { kind: 'net', backend: net.backend, mac: net.mac }
     : net;
   const startKernel = (snapshot, network = net) => createKernel({
-    restore: snapshot, kernel, distro, disks: [disk], memoryMiB: 768, worker: true, shared: false, cpus: 1, net: network, onTailscale,
+    restore: snapshot, kernel, distro, disks: [disk], memoryMiB: 768, aslr: true, worker: true, shared: false, cpus: configuredCpus, net: network, onTailscale,
     onOutput(bytes) {
       output = (output + decoder.decode(bytes, { stream: true })).slice(-4000);
       if (!nodeRedVersion) {
@@ -273,6 +308,11 @@ async function boot(backupFile, fallback = false, tailnetOptions) {
     }
     await ready;
   }
+  if (seedAutomatically && vm.stats().cpus !== configuredCpus) {
+    await vm.stop();
+    await vm.exited;
+    return retryNormally(new Error('Guest CPU count differs from snapshot configuration'), releaseAutomatic);
+  }
   if (seedAutomatically) {
     const { disks, working, pristine } = automaticDirectories;
     let stopped = false;
@@ -306,6 +346,12 @@ async function boot(backupFile, fallback = false, tailnetOptions) {
   if (tailscale) {
     tailnet.attach(vm);
     tailnet.guestReady(vm);
+  }
+  const actualCpus = vm.stats().cpus;
+  if (cpuOption === null || cpuOption === '1' || cpuOption === '2') {
+    cpuStatus.textContent = actualCpus === requestedCpus
+      ? 'CPU: ' + actualCpus
+      : localize('CPU: ' + actualCpus + '（指定: ' + requestedCpus + '）', 'CPU: ' + actualCpus + ' (requested: ' + requestedCpus + ')');
   }
   await registerEditorSession(registration);
   const editor = document.createElement('iframe');
@@ -374,7 +420,7 @@ async function boot(backupFile, fallback = false, tailnetOptions) {
   reloadEditor.disabled = false;
   reloadEditor.addEventListener('click', async () => {
     try {
-      await navigator.serviceWorker.register('./sw.js');
+      await navigator.serviceWorker.register(workerUrl);
       const registration = await navigator.serviceWorker.ready;
       await registerEditorSession(registration);
       editor.src = editorUrl;
@@ -443,7 +489,7 @@ restoreFile.addEventListener('change', async () => {
   }
 });
 
-if (restoreId && restoreId !== '1') {
+if (!reloadingForIsolation && restoreId && restoreId !== '1') {
   restoreButton.disabled = true;
   withRestoreStore(store => {
     const pending = store.get(restoreId);
@@ -461,6 +507,6 @@ if (restoreId && restoreId !== '1') {
   });
 } else if (restoreId === '1') {
   status.textContent = localize('「リストア」を押してバックアップを選択してください。', 'Click Restore to select your backup.');
-} else {
+} else if (!reloadingForIsolation) {
   start();
 }

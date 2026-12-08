@@ -28,7 +28,7 @@ Fast startup saves the initial state of the unkernel virtual machine with an emp
 
 ## How it works
 
-- The demo starts [unkernel `v0.3.0-261202-b033dc7`](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261202-b033dc7) in a Web Worker and mounts `alpine.erofs` as the Alpine root filesystem. It loads Node-RED 5.0.10 and Node.js 24.22.3 from a compressed ext4 image.
+- The demo starts [unkernel `v0.3.0-261207-8a09fc1`](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261207-8a09fc1) in a Web Worker and mounts `alpine.erofs` as the Alpine root filesystem. It loads Node-RED 5.0.10 and Node.js 24.22.3 from a compressed ext4 image.
 - The parent page keeps the guest's Web Worker running and opens the Node-RED editor in an iframe with its own URL. The editor loads JavaScript, CSS, and the flow API relative to that URL.
 - The service worker forwards HTTP requests under `editor/<session-id>/` to the tab that started the guest. The parent page then uses unkernel's `vm.fetch()` to send them to Node-RED in the guest. The editor receives live notifications from the guest's WebSocket through HTTP polling.
 - **Actions → Reload editor** reloads the iframe. The guest keeps running, so deployed flows and installed nodes remain available. Deploy or export any pending edits first.
@@ -80,9 +80,14 @@ Open **Actions → Node-RED Backup & Restore…**, then click **Backup** to save
 
 To continue from a backup, open the same dialog, click **Restore**, and select the archive you saved. The guest starts again in the same tab with the restored files. Startup may take a little while.
 
-### Help
+### Startup options
 
-Choose **Actions → Help…** for the supported `wisp` and `tailnet` URL parameters and examples you can copy. Help is available while Node-RED starts.
+- `?wisp=<URL>` sets the Wisp relay for outbound connections.
+- `?tailnet=<device-name>` selects the Tailscale device name for this tab.
+- `?fresh=1` starts with an empty guest. `?fresh=all` also fetches the kernel and runtime images again.
+- `?cpus=2` requests two guest CPUs in a supported browser environment. An extra CPU lets the guest run tasks in parallel, which can speed up startup or node installation and improve responsiveness when using the terminal while flows are running. The default is one CPU. The toolbar shows the actual CPU count.
+
+See **Actions → Help…** for more details and example URLs you can copy, even while Node-RED starts.
 
 ### Upload files to the guest
 
@@ -172,10 +177,10 @@ Code written for this demo is available under the [MIT License](LICENSE). Bundle
 
 | Distributed file | License and upstream information |
 | --- | --- |
-| unkernel JavaScript SDK in `sdk-v0261202/` | MIT. [unkernel MIT license](https://github.com/pithings/unkernel/blob/b033dc7/LICENSE-MIT) |
-| `sdk-v0261202/unkernel.wasm` | Includes the GPL-2.0-only Linux kernel and BusyBox in the initial filesystem. [unkernel licensing information](https://github.com/pithings/unkernel/blob/b033dc7/THIRD-PARTY.md) |
-| `sdk-v0261202/virgl.mjs`, `virgl.wasm`, and `kwvk-naga.wasm` | unkernel's GL renderer and Vulkan shader translator. Upstream lists these modules as GPL-2.0-or-later. [unkernel licensing information](https://github.com/pithings/unkernel/blob/b033dc7/THIRD-PARTY.md) |
-| `alpine.erofs` | Alpine Linux userspace for AArch64. Includes GPL-2.0-only packages such as BusyBox, `apk-tools`, `libapk`, and `scanelf`. [Upstream release used](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261202-b033dc7) |
+| unkernel JavaScript SDK in `sdk-v0261207/` | MIT. [unkernel MIT license](https://github.com/pithings/unkernel/blob/8a09fc1/LICENSE-MIT) |
+| `sdk-v0261207/unkernel.wasm` | Includes the GPL-2.0-only Linux kernel and BusyBox in the initial filesystem. [unkernel licensing information](https://github.com/pithings/unkernel/blob/8a09fc1/THIRD-PARTY.md) |
+| `sdk-v0261207/virgl.mjs`, `virgl.wasm`, and `kwvk-naga.wasm` | unkernel's GL renderer and Vulkan shader translator. Upstream lists these modules as GPL-2.0-or-later. [unkernel licensing information](https://github.com/pithings/unkernel/blob/8a09fc1/THIRD-PARTY.md) |
+| `alpine.erofs` | Alpine Linux userspace for AArch64. Includes GPL-2.0-only packages such as BusyBox, `apk-tools`, `libapk`, and `scanelf`. [Upstream release used](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261207-8a09fc1) |
 | `node-red.kwsparse.gz` | Includes [Node-RED (Apache-2.0)](https://github.com/node-red/node-red/blob/main/LICENSE), [Node.js and bundled components](https://github.com/nodejs/node/blob/v24.22.3/LICENSE), Alpine libraries, and npm dependencies. The bundled `libapk.so.3.0.0` is GPL-2.0-only. |
 | xterm.js and its fit addon in `terminal/` | MIT. [xterm.js license](terminal/LICENSE-xterm) · [Fit addon license](terminal/LICENSE-addon-fit) |
 

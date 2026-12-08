@@ -9866,6 +9866,724 @@ var StreamHost = class {
 		}
 	}
 };
+const simdWasm = new Uint8Array([
+	0,
+	97,
+	115,
+	109,
+	1,
+	0,
+	0,
+	0,
+	1,
+	14,
+	3,
+	96,
+	1,
+	127,
+	1,
+	127,
+	96,
+	1,
+	127,
+	0,
+	96,
+	0,
+	1,
+	127,
+	3,
+	5,
+	4,
+	0,
+	1,
+	0,
+	2,
+	4,
+	5,
+	1,
+	112,
+	1,
+	1,
+	1,
+	5,
+	4,
+	1,
+	1,
+	2,
+	2,
+	6,
+	8,
+	1,
+	127,
+	1,
+	65,
+	144,
+	128,
+	4,
+	11,
+	7,
+	50,
+	5,
+	6,
+	109,
+	101,
+	109,
+	111,
+	114,
+	121,
+	2,
+	0,
+	5,
+	115,
+	117,
+	109,
+	49,
+	54,
+	0,
+	0,
+	4,
+	114,
+	103,
+	98,
+	97,
+	0,
+	1,
+	6,
+	105,
+	115,
+	90,
+	101,
+	114,
+	111,
+	0,
+	2,
+	13,
+	115,
+	99,
+	114,
+	97,
+	116,
+	99,
+	104,
+	79,
+	102,
+	102,
+	115,
+	101,
+	116,
+	0,
+	3,
+	10,
+	203,
+	4,
+	4,
+	207,
+	2,
+	5,
+	1,
+	127,
+	1,
+	123,
+	1,
+	127,
+	2,
+	123,
+	2,
+	127,
+	65,
+	0,
+	33,
+	1,
+	2,
+	64,
+	32,
+	0,
+	65,
+	255,
+	255,
+	3,
+	75,
+	13,
+	0,
+	253,
+	12,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	33,
+	2,
+	2,
+	64,
+	2,
+	64,
+	32,
+	0,
+	65,
+	16,
+	79,
+	13,
+	0,
+	65,
+	0,
+	33,
+	3,
+	32,
+	2,
+	33,
+	4,
+	12,
+	1,
+	11,
+	65,
+	0,
+	33,
+	1,
+	32,
+	2,
+	33,
+	4,
+	3,
+	64,
+	32,
+	4,
+	32,
+	1,
+	65,
+	144,
+	128,
+	128,
+	128,
+	0,
+	106,
+	253,
+	0,
+	4,
+	0,
+	32,
+	2,
+	253,
+	13,
+	1,
+	0,
+	3,
+	2,
+	5,
+	4,
+	7,
+	6,
+	9,
+	8,
+	11,
+	10,
+	13,
+	12,
+	15,
+	14,
+	34,
+	5,
+	253,
+	170,
+	1,
+	253,
+	174,
+	1,
+	33,
+	4,
+	32,
+	2,
+	32,
+	5,
+	253,
+	169,
+	1,
+	253,
+	174,
+	1,
+	33,
+	2,
+	32,
+	1,
+	65,
+	32,
+	106,
+	33,
+	6,
+	32,
+	1,
+	65,
+	16,
+	106,
+	34,
+	3,
+	33,
+	1,
+	32,
+	6,
+	32,
+	0,
+	77,
+	13,
+	0,
+	11,
+	11,
+	32,
+	2,
+	32,
+	4,
+	253,
+	174,
+	1,
+	34,
+	2,
+	32,
+	2,
+	32,
+	2,
+	253,
+	13,
+	8,
+	9,
+	10,
+	11,
+	12,
+	13,
+	14,
+	15,
+	0,
+	1,
+	2,
+	3,
+	0,
+	1,
+	2,
+	3,
+	253,
+	174,
+	1,
+	34,
+	2,
+	32,
+	2,
+	32,
+	2,
+	253,
+	13,
+	4,
+	5,
+	6,
+	7,
+	0,
+	1,
+	2,
+	3,
+	0,
+	1,
+	2,
+	3,
+	0,
+	1,
+	2,
+	3,
+	253,
+	174,
+	1,
+	253,
+	27,
+	0,
+	33,
+	1,
+	2,
+	64,
+	2,
+	64,
+	32,
+	3,
+	65,
+	1,
+	114,
+	32,
+	0,
+	73,
+	13,
+	0,
+	32,
+	3,
+	33,
+	7,
+	12,
+	1,
+	11,
+	3,
+	64,
+	32,
+	3,
+	65,
+	144,
+	128,
+	128,
+	128,
+	0,
+	106,
+	45,
+	0,
+	0,
+	65,
+	8,
+	116,
+	32,
+	3,
+	65,
+	145,
+	128,
+	128,
+	128,
+	0,
+	106,
+	45,
+	0,
+	0,
+	114,
+	32,
+	1,
+	106,
+	33,
+	1,
+	32,
+	3,
+	65,
+	3,
+	106,
+	33,
+	6,
+	32,
+	3,
+	65,
+	2,
+	106,
+	34,
+	7,
+	33,
+	3,
+	32,
+	6,
+	32,
+	0,
+	73,
+	13,
+	0,
+	11,
+	11,
+	32,
+	7,
+	32,
+	0,
+	79,
+	13,
+	0,
+	32,
+	7,
+	45,
+	0,
+	144,
+	128,
+	128,
+	128,
+	0,
+	65,
+	8,
+	116,
+	32,
+	1,
+	106,
+	33,
+	1,
+	11,
+	32,
+	1,
+	11,
+	108,
+	2,
+	2,
+	127,
+	1,
+	123,
+	2,
+	64,
+	32,
+	0,
+	65,
+	127,
+	106,
+	65,
+	255,
+	255,
+	3,
+	75,
+	13,
+	0,
+	32,
+	0,
+	65,
+	15,
+	113,
+	13,
+	0,
+	65,
+	0,
+	33,
+	1,
+	3,
+	64,
+	32,
+	1,
+	65,
+	144,
+	128,
+	128,
+	128,
+	0,
+	106,
+	34,
+	2,
+	32,
+	2,
+	253,
+	0,
+	4,
+	0,
+	253,
+	12,
+	0,
+	0,
+	0,
+	255,
+	0,
+	0,
+	0,
+	255,
+	0,
+	0,
+	0,
+	255,
+	0,
+	0,
+	0,
+	255,
+	253,
+	80,
+	32,
+	3,
+	253,
+	13,
+	2,
+	1,
+	0,
+	3,
+	6,
+	5,
+	4,
+	7,
+	10,
+	9,
+	8,
+	11,
+	14,
+	13,
+	12,
+	15,
+	253,
+	11,
+	4,
+	0,
+	32,
+	1,
+	65,
+	16,
+	106,
+	34,
+	1,
+	32,
+	0,
+	73,
+	13,
+	0,
+	11,
+	11,
+	11,
+	129,
+	1,
+	1,
+	2,
+	127,
+	65,
+	0,
+	33,
+	1,
+	2,
+	64,
+	32,
+	0,
+	65,
+	128,
+	128,
+	4,
+	75,
+	13,
+	0,
+	32,
+	0,
+	65,
+	63,
+	113,
+	13,
+	0,
+	65,
+	1,
+	33,
+	1,
+	32,
+	0,
+	69,
+	13,
+	0,
+	65,
+	0,
+	33,
+	2,
+	2,
+	64,
+	3,
+	64,
+	32,
+	2,
+	65,
+	160,
+	128,
+	128,
+	128,
+	0,
+	106,
+	253,
+	0,
+	4,
+	0,
+	32,
+	2,
+	65,
+	144,
+	128,
+	128,
+	128,
+	0,
+	106,
+	253,
+	0,
+	4,
+	0,
+	253,
+	80,
+	32,
+	2,
+	65,
+	176,
+	128,
+	128,
+	128,
+	0,
+	106,
+	253,
+	0,
+	4,
+	0,
+	253,
+	80,
+	32,
+	2,
+	65,
+	192,
+	128,
+	128,
+	128,
+	0,
+	106,
+	253,
+	0,
+	4,
+	0,
+	253,
+	80,
+	253,
+	83,
+	13,
+	1,
+	32,
+	2,
+	65,
+	192,
+	0,
+	106,
+	34,
+	2,
+	32,
+	0,
+	79,
+	13,
+	2,
+	12,
+	0,
+	11,
+	11,
+	65,
+	0,
+	33,
+	1,
+	11,
+	32,
+	1,
+	11,
+	8,
+	0,
+	65,
+	144,
+	128,
+	128,
+	128,
+	0,
+	11
+]);
+const SIMD_SCRATCH_BYTES = 65536;
+let simd;
+function getSimd() {
+	if (simd !== void 0) return simd;
+	try {
+		const { memory, scratchOffset, isZero, rgba, sum16 } = new WebAssembly.Instance(new WebAssembly.Module(simdWasm)).exports;
+		simd = {
+			scratch: new Uint8Array(memory.buffer, scratchOffset(), SIMD_SCRATCH_BYTES),
+			isZero,
+			rgba,
+			sum16
+		};
+	} catch {
+		simd = null;
+	}
+	return simd;
+}
+function hasSimd() {
+	return getSimd() !== null;
+}
 const FOURCC_XRGB8888 = 875713112;
 const ENODEV$2 = 19;
 const DEFAULT_DISPLAY_SIZE = {
@@ -10001,6 +10719,11 @@ var DisplayHost = class {
 		const px = this.pixels();
 		if (!m || !px) return null;
 		const { width, height, stride } = m;
+		if (stride === width * 4) return {
+			width,
+			height,
+			data: xrgbToRgba(px, width, height, out)
+		};
 		const data = out && out.length === width * height * 4 ? out : new Uint8ClampedArray(width * height * 4);
 		const dst = new Uint32Array(data.buffer, data.byteOffset, width * height);
 		for (let y = 0; y < height; y++) {
@@ -10023,11 +10746,26 @@ function xrgbToRgba(src, width, height, out) {
 	const data = out && out.length === n * 4 ? out : new Uint8ClampedArray(n * 4);
 	const dst = new Uint32Array(data.buffer, data.byteOffset, n);
 	const s = new Uint32Array(src.buffer, src.byteOffset, n);
-	for (let i = 0; i < n; i++) {
+	for (let i = simdXrgbToRgba(s, dst); i < n; i++) {
 		const p = s[i];
 		dst[i] = 4278190080 | (p & 255) << 16 | p & 65280 | p >>> 16 & 255;
 	}
 	return data;
+}
+function simdXrgbToRgba(src, dst) {
+	if (src.length < 1024 || src.buffer === dst.buffer) return 0;
+	const simd = getSimd();
+	if (!simd) return 0;
+	const length = src.byteLength - src.byteLength % 16;
+	const input = new Uint8Array(src.buffer, src.byteOffset, length);
+	const output = new Uint8Array(dst.buffer, dst.byteOffset, length);
+	for (let i = 0; i < length; i += simd.scratch.length) {
+		const chunk = input.subarray(i, i + simd.scratch.length);
+		simd.scratch.set(chunk);
+		simd.rgba(chunk.length);
+		output.set(simd.scratch.subarray(0, chunk.length), i);
+	}
+	return length / 4;
 }
 function frameToPpm(frame) {
 	const header = new TextEncoder().encode(`P6\n${frame.width} ${frame.height}\n255\n`);
@@ -18128,16 +18866,33 @@ var VaHost = class {
 		for (const c of this.#conns) c.reset();
 	}
 };
+function isZeroBytes(bytes, offset, length) {
+	const end = offset + length;
+	if (!(Number.isInteger(offset) && Number.isInteger(length) && offset >= 0 && length >= 0 && end <= bytes.length)) throw new RangeError(`isZeroBytes: span ${offset}+${length} outside ${bytes.length} bytes`);
+	const start = bytes.byteOffset + offset;
+	if ((start & 3) !== 0 || (length & 3) !== 0) {
+		for (let i = offset; i < end; i++) if (bytes[i]) return false;
+		return true;
+	}
+	const words = new Uint32Array(bytes.buffer, start, length / 4);
+	let i = 0;
+	if (length >= 4096 && length <= 65536 && (length & 63) === 0) {
+		if (words[0] | words[1] | words[2] | words[3] | words[4] | words[5] | words[6] | words[7]) return false;
+		const scan = getSimd();
+		if (scan) {
+			scan.scratch.set(offset === 0 && end === bytes.length ? bytes : bytes.subarray(offset, end));
+			return scan.isZero(length) === 1;
+		}
+		i = 8;
+	}
+	for (; i + 8 <= words.length; i += 8) if (words[i] | words[i + 1] | words[i + 2] | words[i + 3] | words[i + 4] | words[i + 5] | words[i + 6] | words[i + 7]) return false;
+	for (; i < words.length; i++) if (words[i]) return false;
+	return true;
+}
 const KWSPARSE_MAGIC = "KWSPARS1";
 const HEADER = 24;
 function isZeroBlock(b) {
-	if ((b.byteOffset & 3) === 0 && (b.length & 3) === 0) {
-		const w = new Uint32Array(b.buffer, b.byteOffset, b.length / 4);
-		for (let i = 0; i < w.length; i++) if (w[i]) return false;
-		return true;
-	}
-	for (let i = 0; i < b.length; i++) if (b[i]) return false;
-	return true;
+	return isZeroBytes(b, 0, b.length);
 }
 function kwsparseHeader(size, blockSize, indices) {
 	checkGeometry(size, blockSize);
@@ -19730,6 +20485,56 @@ function jitTail() {
 function hostEnv(name) {
 	return globalThis.process?.env?.[name];
 }
+const CAP_WIDE_MUL = 1024;
+const WIDE_MUL_PROBE = new Uint8Array([
+	0,
+	97,
+	115,
+	109,
+	1,
+	0,
+	0,
+	0,
+	1,
+	4,
+	1,
+	96,
+	0,
+	0,
+	3,
+	2,
+	1,
+	0,
+	10,
+	20,
+	1,
+	18,
+	0,
+	66,
+	0,
+	66,
+	0,
+	252,
+	21,
+	26,
+	26,
+	66,
+	0,
+	66,
+	0,
+	252,
+	22,
+	26,
+	26,
+	11
+]);
+function jitWideMul() {
+	try {
+		return WebAssembly.validate(WIDE_MUL_PROBE);
+	} catch {
+		return false;
+	}
+}
 const WARM = 1;
 const MAX_MODULE = 1 << 20;
 const MAX_LOGGED = 5;
@@ -19761,6 +20566,7 @@ var JitHost = class {
 	#simd;
 	#fma;
 	#tail;
+	#wideMul;
 	#buf;
 	#slow = false;
 	constructor(opts) {
@@ -19834,12 +20640,13 @@ var JitHost = class {
 			this.#warn("the kernel exports no __indirect_function_table; JIT off");
 			return 0;
 		}
-		const shared = typeof SharedArrayBuffer !== "undefined" && this.#opts.memory().buffer instanceof SharedArrayBuffer;
+		const shared = !(this.#opts.memory().buffer instanceof ArrayBuffer);
 		this.#simd ??= jitSimd();
 		this.#fma ??= this.#simd && jitFma();
 		this.#tail ??= jitTail();
+		this.#wideMul ??= jitWideMul();
 		const v2 = hostEnv("KW_JIT_V2") === "1", chain = this.#tail && hostEnv("KW_JIT_CHAIN") !== "0";
-		return CAP_AVAILABLE | (this.#opts.memory64() ? 0 : CAP_MEM32) | (shared ? CAP_SHARED : 0) | CAP_TABLE | (this.#simd ? CAP_SIMD : 0) | (this.#fma ? CAP_FMA : 0) | (this.#tail ? CAP_TAIL : 0) | (v2 ? CAP_V2 : 0) | (chain ? CAP_CHAIN : 0);
+		return CAP_AVAILABLE | (this.#opts.memory64() ? 0 : CAP_MEM32) | (shared ? CAP_SHARED : 0) | CAP_TABLE | (this.#simd ? CAP_SIMD : 0) | (this.#fma ? CAP_FMA : 0) | (this.#tail ? CAP_TAIL : 0) | (v2 ? CAP_V2 : 0) | (chain ? CAP_CHAIN : 0) | (this.#wideMul ? CAP_WIDE_MUL : 0);
 	}
 	compile(ptr, len, slot, flags = 0) {
 		const st = this.stats;
@@ -21947,10 +22754,13 @@ function copySnapshotMemory(mem, free, bits) {
 const MAGIC$1 = "KWSNAP1\n";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-function isZero(u8, off) {
-	const w = new Int32Array(u8.buffer, u8.byteOffset + off, CHUNK / 4);
-	for (let i = 0; i < w.length; i += 8) if (w[i] | w[i + 1] | w[i + 2] | w[i + 3] | w[i + 4] | w[i + 5] | w[i + 6] | w[i + 7]) return false;
+function isZeroChunk(mem, off) {
+	const words = new Int32Array(mem.buffer, mem.byteOffset + off, CHUNK / 4);
+	for (let i = 0; i < words.length; i += 8) if (words[i] | words[i + 1] | words[i + 2] | words[i + 3] | words[i + 4] | words[i + 5] | words[i + 6] | words[i + 7]) return false;
 	return true;
+}
+function isZeroUnindexedChunk(mem, off) {
+	return isZeroBytes(mem, off, CHUNK);
 }
 function receivedSnapshot(s) {
 	const { usedChunks: used, ...rest } = s;
@@ -21968,6 +22778,7 @@ function restoreSnapshotMemory(dst, src, dstUsedEnd = dst.byteLength) {
 		return;
 	}
 	const known = usedOf(src);
+	const isZero = !known && hasSimd() ? isZeroUnindexedChunk : isZeroChunk;
 	const used = new Uint8Array(src.byteLength / CHUNK);
 	let runStart = -1;
 	const flush = (end) => {
@@ -21981,7 +22792,7 @@ function restoreSnapshotMemory(dst, src, dstUsedEnd = dst.byteLength) {
 			continue;
 		}
 		flush(off);
-		if (off < dstUsedEnd && !isZero(dst, off)) dst.fill(0, off, off + CHUNK);
+		if (off < dstUsedEnd && !isZeroChunk(dst, off)) dst.fill(0, off, off + CHUNK);
 	}
 	flush(src.byteLength);
 	usedChunks.set(dst, used);
@@ -21991,6 +22802,7 @@ function encodeSnapshot(s) {
 	if (mem.byteLength % CHUNK || mem.byteOffset % 4) throw new Error("snapshot memory must be whole 64 KiB pages");
 	const chunks = [];
 	const known = usedOf(mem);
+	const isZero = !known && hasSimd() ? isZeroUnindexedChunk : isZeroChunk;
 	for (let off = 0, c = 0; off < mem.byteLength; off += CHUNK, c++) if ((!known || known[c]) && !isZero(mem, off)) chunks.push(c);
 	const header = encoder.encode(JSON.stringify({
 		version: s.version,
@@ -22097,19 +22909,44 @@ var Out = class {
 		b.set(this.buf.subarray(0, this.n));
 		this.buf = b;
 	}
-	bytes(u8) {
-		this.grow(u8.length);
-		this.buf.set(u8, this.n);
-		this.n += u8.length;
+	bytes(u8, start, end) {
+		const length = end - start;
+		this.grow(length);
+		if (length < 32) for (let i = 0; i < length; i++) this.buf[this.n + i] = u8[start + i];
+		else this.buf.set(u8.subarray(start, end), this.n);
+		this.n += length;
 	}
 	uleb(v) {
 		this.grow(10);
+		this.n = this.#writeUleb(this.n, v);
+	}
+	#writeUleb(at, v) {
 		do {
 			let b = v % 128;
 			v = Math.floor(v / 128);
 			if (v) b |= 128;
-			this.buf[this.n++] = b;
+			this.buf[at++] = b;
 		} while (v);
+		return at;
+	}
+	reserveSize(width) {
+		this.grow(width);
+		const at = this.n;
+		this.n += width;
+		return at;
+	}
+	finishSize(at, width) {
+		const start = at + width;
+		const length = this.n - start;
+		let actual = 1;
+		for (let v = length; v >= 128; v = Math.floor(v / 128)) actual++;
+		const shift = actual - width;
+		if (shift !== 0) {
+			if (shift > 0) this.grow(shift);
+			this.buf.copyWithin(start + shift, start, this.n);
+			this.n += shift;
+		}
+		this.#writeUleb(at, length);
 	}
 	sleb(v) {
 		this.grow(11);
@@ -22154,7 +22991,7 @@ function moduleSections(w) {
 	}
 	return out;
 }
-function walkBody(w, p, end, imm) {
+function walkBody(w, p, end, imm, dataBounds) {
 	const uleb = () => {
 		let v = 0, s = 1, c;
 		do {
@@ -22186,10 +23023,13 @@ function walkBody(w, p, end, imm) {
 		if (c & 64) v -= mul;
 		return v;
 	};
+	const address = (kind, v, start) => {
+		if (!dataBounds || typeof v === "number" && v >= dataBounds[0] && v < dataBounds[1]) imm(kind, v, start, p);
+	};
 	const memarg = () => {
 		if (uleb() & 64) uleb();
-		const s = p;
-		imm("offset", uleb(), s, p);
+		const s = p, o = uleb();
+		address("offset", o, s);
 	};
 	const blocktype = () => {
 		const b = w[p];
@@ -22259,12 +23099,12 @@ function walkBody(w, p, end, imm) {
 				break;
 			case 65: {
 				const s = p;
-				imm("const32", sleb(), s, p);
+				address("const32", sleb(), s);
 				break;
 			}
 			case 66: {
 				const s = p;
-				imm("const64", sleb(), s, p);
+				address("const64", sleb(), s);
 				break;
 			}
 			case 67:
@@ -22323,14 +23163,18 @@ function applyRemap(base, m) {
 		return v;
 	};
 	const n = uleb();
-	const body = new Out(code[3] - code[2] + 65536);
-	body.uleb(n);
-	const fn = new Out(65536);
-	const hasData = m.data.length > 0;
+	const out = new Out(base.length + 65536);
+	out.bytes(base, 0, code[1] + 1);
+	const codeWidth = code[2] - code[1] - 1;
+	const codeSize = out.reserveSize(codeWidth);
+	out.uleb(n);
+	const dataBounds = [m.data[0] ?? 1e400, m.data[m.data.length - 2] ?? -1e400];
 	const map = (t, v) => v < t.length ? t[v] : v;
 	for (let i = 0; i < n; i++) {
+		const sizeAt = p;
 		const size = uleb(), start = p, end = p + size;
-		fn.n = 0;
+		const width = start - sizeAt;
+		const functionSize = out.reserveSize(width);
 		let last = start;
 		walkBody(base, start, end, (kind, v, s, e) => {
 			let nv;
@@ -22346,30 +23190,24 @@ function applyRemap(base, m) {
 					nv = map(m.types, v);
 					break;
 				case "offset":
-					if (!hasData) return;
 					nv = mapData(m.data, v);
 					break;
 				default:
-					if (!hasData || typeof v !== "number" || v <= 0 || v > 4294967295) return;
+					if (typeof v !== "number" || v <= 0 || v > 4294967295) return;
 					nv = mapData(m.data, v);
 			}
 			if (nv === v) return;
-			fn.bytes(base.subarray(last, s));
-			if (kind === "const32" || kind === "const64" || kind === "blocktype") fn.sleb(nv);
-			else fn.uleb(nv);
+			out.bytes(base, last, s);
+			if (kind === "const32" || kind === "const64" || kind === "blocktype") out.sleb(nv);
+			else out.uleb(nv);
 			last = e;
-		});
-		fn.bytes(base.subarray(last, end));
-		body.uleb(fn.n);
-		body.bytes(fn.buf.subarray(0, fn.n));
+		}, dataBounds);
+		out.bytes(base, last, end);
+		out.finishSize(functionSize, width);
 		p = end;
 	}
-	const out = new Out(base.length + body.n - (code[3] - code[2]) + 16);
-	out.bytes(base.subarray(0, code[1]));
-	out.uleb(10);
-	out.uleb(body.n);
-	out.bytes(body.buf.subarray(0, body.n));
-	out.bytes(base.subarray(code[3]));
+	out.finishSize(codeSize, codeWidth);
+	out.bytes(base, code[3], base.length);
 	return out.buf.subarray(0, out.n);
 }
 const SMP_PATCH_SECTION = "unkernel.kernel.smp.kwpatch";
@@ -22427,30 +23265,45 @@ async function applyKernelPatch(base, patch, { verify = true } = {}) {
 		ctrl[i * 3 + 2] = r.zig();
 	}
 	let addTotal = 0;
-	for (let i = 0; i < n; i++) addTotal += ctrl[i * 3];
-	const diff = new Uint8Array(addTotal);
-	for (let i = 0; i < addTotal;) {
-		i += r.uleb();
-		const lit = r.uleb();
-		if (i + lit > addTotal) throw new Error("kernel patch: corrupt difference bytes");
-		diff.set(r.take(lit), i);
-		i += lit;
+	let copyTotal = 0;
+	for (let i = 0; i < n; i++) {
+		addTotal += ctrl[i * 3];
+		copyTotal += ctrl[i * 3 + 1];
 	}
-	const extra = r.u8.subarray(r.p);
+	const extraStart = patch.length - copyTotal;
+	if (extraStart < r.p) throw new Error("kernel patch: corrupt extra bytes");
 	const out = new Uint8Array(h.targetLength);
-	let o = 0, op = 0, dp = 0, ep = 0;
+	let o = 0, op = 0, dp = 0, ep = extraStart;
+	let diffAt = 0, literalEnd = r.p;
 	for (let i = 0; i < n; i++) {
 		const add = ctrl[i * 3], copy = ctrl[i * 3 + 1], seek = ctrl[i * 3 + 2];
 		if (o + add + copy > out.length || op < 0 || op + add > src.length) throw new Error("kernel patch: corrupt control");
-		for (let k = 0; k < add; k++) out[o + k] = src[op + k] + diff[dp + k];
+		out.set(src.subarray(op, op + add), o);
+		const end = dp + add;
+		while (diffAt < end) {
+			if (r.p === literalEnd) {
+				diffAt += r.uleb();
+				const lit = r.uleb();
+				literalEnd = r.p + lit;
+				if (diffAt + lit > addTotal) throw new Error("kernel patch: corrupt difference bytes");
+				if (literalEnd > extraStart) throw new Error("kernel patch: truncated (its difference runs reach into the extra bytes at its end)");
+			}
+			const changed = Math.min(end - diffAt, literalEnd - r.p);
+			if (changed <= 0) continue;
+			const at = o + (diffAt - dp);
+			for (let k = 0; k < changed; k++) out[at + k] = out[at + k] + patch[r.p + k];
+			diffAt += changed;
+			r.p += changed;
+		}
 		o += add;
 		op += add;
-		dp += add;
-		out.set(extra.subarray(ep, ep + copy), o);
+		dp = end;
+		out.set(patch.subarray(ep, ep + copy), o);
 		o += copy;
 		ep += copy;
 		op += seek;
 	}
+	if (r.p !== extraStart) throw new Error("kernel patch: bytes left between its difference runs and its extra bytes (padded?)");
 	if (o !== out.length) throw new Error("kernel patch: short output");
 	if (subtle && !equal(new Uint8Array(await subtle.digest("SHA-256", out)), h.targetSha256)) throw new Error("kernel patch: the result does not match the patch's hash");
 	return out;
@@ -22535,7 +23388,7 @@ var Virtqueue = class {
 		return new DataView(this.#mem().buffer);
 	}
 	#shared() {
-		return typeof SharedArrayBuffer !== "undefined" && this.#mem().buffer instanceof SharedArrayBuffer;
+		return !(this.#mem().buffer instanceof ArrayBuffer);
 	}
 	#availIdx() {
 		const a = this.avail + 2;
@@ -22917,6 +23770,8 @@ var Kernel = class Kernel {
 	cpuLimit;
 	secondaries = [];
 	jitMirrors = [];
+	standby = /* @__PURE__ */ new Map();
+	abandoned = /* @__PURE__ */ new WeakSet();
 	conRing = null;
 	conFull = "wait";
 	conReader = null;
@@ -23064,6 +23919,8 @@ var Kernel = class Kernel {
 			this.vsock.close();
 			this.shm.close();
 			for (const c of this.secondaries) c.terminate();
+			for (const c of this.standby.values()) c.ep.terminate();
+			this.standby.clear();
 		});
 		this.exports = void 0;
 		this.irqAddr = void 0;
@@ -23121,8 +23978,35 @@ var Kernel = class Kernel {
 		if (this.clockEpoch) this.clockEpoch[0] = performance.timeOrigin - this.wasi.monoOffset;
 	}
 	startCpu(cpu, idle) {
+		if (!this.opts.spawnCpu || cpu < 1 || cpu >= this.cpus || this.result) return -38;
+		if (!this.secondaries.length && !this.standby.size) for (let c = cpu + 1; c < this.cpus; c++) {
+			const go = new Int32Array(new SharedArrayBuffer(16));
+			const started = this.spawnCpuThread(c, 0n, go, false);
+			if (started) this.standby.set(c, {
+				...started,
+				go
+			});
+		}
+		let waiting = this.standby.get(cpu);
+		if (waiting) {
+			this.standby.delete(cpu);
+			new BigInt64Array(waiting.go.buffer)[1] = idle;
+			if (Atomics.compareExchange(waiting.go, 0, 0, 1) === 0) Atomics.notify(waiting.go, 0);
+			else {
+				this.abandoned.add(waiting.ep);
+				waiting.ep.terminate();
+				this.log(`[host] the waiting thread of CPU ${cpu} failed; starting it afresh`);
+				waiting = void 0;
+			}
+		}
+		const started = waiting ?? this.spawnCpuThread(cpu, idle, void 0, true);
+		if (!started) return -38;
+		this.secondaries.push(started.ep);
+		this.jitMirrors.push(started.jitMirror);
+		return 0;
+	}
+	spawnCpuThread(cpu, idle, go, log) {
 		const spawn = this.opts.spawnCpu;
-		if (!spawn || cpu < 1 || cpu >= this.cpus || this.result) return -38;
 		const flag = this.exports?.__wasm_init_memory_flag;
 		const jitMirror = new Float64Array(new SharedArrayBuffer(JIT_MIRROR_WORDS * 8));
 		let ep;
@@ -23130,6 +24014,7 @@ var Kernel = class Kernel {
 			ep = spawn({
 				cpu,
 				idle,
+				go,
 				module: this.opts.module,
 				memory: this.memory,
 				cpus: this.cpus,
@@ -23145,16 +24030,31 @@ var Kernel = class Kernel {
 				consoleFull: this.conReader ? "post" : "wait"
 			});
 		} catch (e) {
-			this.log(`[host] cannot start CPU ${cpu}: ${e?.message ?? e}`);
-			return -38;
+			if (log) this.log(`[host] cannot start CPU ${cpu}: ${e?.message ?? e}`);
+			return;
 		}
-		this.secondaries.push(ep);
-		this.jitMirrors.push(jitMirror);
+		const dropped = (msg) => {
+			if (this.abandoned.has(ep)) return true;
+			if (this.standby.get(cpu)?.ep !== ep) return false;
+			this.standby.delete(cpu);
+			this.abandoned.add(ep);
+			ep.terminate();
+			this.log(`[host] dropped the waiting thread of ${msg}`);
+			return true;
+		};
 		ep.listen({
-			message: (m) => this.onCpuMessage(m),
-			error: (e) => this.fatal(`CPU ${cpu}: ${errorText(e)}`)
+			message: (m) => {
+				if (m.t !== "fatal" || !dropped(m.msg)) this.onCpuMessage(m);
+			},
+			error: (e) => {
+				const msg = `CPU ${cpu}: ${errorText(e)}`;
+				if (!dropped(msg)) this.fatal(msg);
+			}
 		});
-		return 0;
+		return {
+			ep,
+			jitMirror
+		};
 	}
 	consoleWrite(mem, p, len) {
 		const r = this.conRing;
@@ -23848,7 +24748,8 @@ function withProgress(r, url, opts, headers) {
 			return reader.cancel(reason);
 		}
 	});
-	return [new Response(body, {
+	const readable = opts.signal ? body.pipeThrough(new TransformStream(), { signal: opts.signal }) : body;
+	return [new Response(readable, {
 		status: r.status,
 		headers: headers ?? r.headers
 	}), () => failed];
@@ -23861,6 +24762,7 @@ async function readResponse(r, url, opts) {
 		return new Uint8Array(await withProgress(r, url, opts)[0].arrayBuffer());
 	} catch (e) {
 		if (e instanceof BootError) throw e;
+		if (opts.signal?.aborted) throw new BootError("download", "aborted", { cause: opts.signal.reason });
 		throw new BootError("download", `Reading ${url} failed: ${e.message}`, { cause: e });
 	}
 }
@@ -23873,16 +24775,24 @@ async function loadBytes(src, opts = {}) {
 }
 async function loadKernelModule(src, opts = {}) {
 	if (src instanceof WebAssembly.Module) return src;
+	const checkAborted = () => {
+		if (opts.signal?.aborted) throw new BootError("download", "aborted", { cause: opts.signal.reason });
+	};
 	const compile = async (bytes) => {
+		checkAborted();
 		try {
 			bytes = await gunzipBytes(bytes);
 		} catch (e) {
 			throw new BootError("download", `The kernel is gzip that does not decompress: ${e.message}`, { cause: e });
 		}
-		if (opts.smp) try {
-			bytes = await smpKernelFromBundle(bytes) ?? bytes;
-		} catch (e) {
-			throw new BootError("compile", `Deriving the SMP kernel from the bundle failed: ${e.message}`, { cause: e });
+		checkAborted();
+		if (opts.smp) {
+			try {
+				bytes = await smpKernelFromBundle(bytes) ?? bytes;
+			} catch (e) {
+				throw new BootError("compile", `Deriving the SMP kernel from the bundle failed: ${e.message}`, { cause: e });
+			}
+			checkAborted();
 		}
 		try {
 			return await WebAssembly.compile(bytes);
@@ -23910,10 +24820,31 @@ async function loadKernelModule(src, opts = {}) {
 		return await WebAssembly.compileStreaming(await gunzipBody(counted, WASM_HEADERS));
 	} catch (e) {
 		if (e instanceof BootError) throw e;
+		if (opts.signal?.aborted) throw new BootError("download", "aborted", { cause: opts.signal.reason });
 		const re = readError();
-		if (re !== void 0 || opts.signal?.aborted) throw new BootError("download", `Fetching ${url} failed: ${re?.message ?? e.message}`, { cause: re ?? e });
+		if (re !== void 0) throw new BootError("download", `Fetching ${url} failed: ${re?.message ?? e.message}`, { cause: re ?? e });
 		throw new BootError("compile", `Compiling the kernel failed: ${e.message}`, { cause: e });
 	}
+}
+function simdSum16(bytes, off, length) {
+	if (length < 512 || length > 65535 || off < 0 || off + length > bytes.length) return;
+	const host = getSimd();
+	if (!host) return;
+	host.scratch.set(bytes.subarray(off, off + length));
+	return host.sum16(length) >>> 0;
+}
+function sum16(bytes, off, len, sum = 0) {
+	const vectorSum = simdSum16(bytes, off, len);
+	if (vectorSum !== void 0) return sum + vectorSum;
+	const end = off + len;
+	let i = off;
+	for (; i + 1 < end; i += 2) sum += bytes[i] << 8 | bytes[i + 1];
+	if (i < end) sum += bytes[i] << 8;
+	return sum;
+}
+function fold(sum) {
+	while (sum > 65535) sum = (sum & 65535) + Math.floor(sum / 65536);
+	return ~sum & 65535;
 }
 const TUNNEL_MTU = 1280;
 const PROTO_ICMP$1 = 1;
@@ -23944,17 +24875,6 @@ const newTunnelStats = () => ({
 	dnsForwarded: 0,
 	dnsFailed: 0
 });
-function sum16$1(b, off, len, s = 0) {
-	const end = off + len;
-	let i = off;
-	for (; i + 1 < end; i += 2) s += b[i] << 8 | b[i + 1];
-	if (i < end) s += b[i] << 8;
-	return s;
-}
-function fold$1(s) {
-	while (s > 65535) s = (s & 65535) + Math.floor(s / 65536);
-	return ~s & 65535;
-}
 const u16 = (b, o) => b[o] << 8 | b[o + 1];
 const put16 = (b, o, v) => {
 	b[o] = v >> 8;
@@ -23979,14 +24899,14 @@ function adjust32(b, off, from, to) {
 function ipChecksum(ip) {
 	const ihl = (ip[0] & 15) * 4;
 	put16(ip, 10, 0);
-	put16(ip, 10, fold$1(sum16$1(ip, 0, ihl)));
+	put16(ip, 10, fold(sum16(ip, 0, ihl)));
 }
 function l4Checksum(ip) {
 	const ihl = (ip[0] & 15) * 4, proto = ip[9], len = ip.length - ihl;
 	const at = ihl + (proto === PROTO_TCP$1 ? 16 : 6);
 	if (len < (proto === PROTO_TCP$1 ? 20 : 8)) return;
 	put16(ip, at, 0);
-	const c = fold$1(sum16$1(ip, ihl, len, u16(ip, 12) + u16(ip, 14) + u16(ip, 16) + u16(ip, 18) + proto + len));
+	const c = fold(sum16(ip, ihl, len, u16(ip, 12) + u16(ip, 14) + u16(ip, 16) + u16(ip, 18) + proto + len));
 	put16(ip, at, proto === PROTO_UDP$1 && c === 0 ? 65535 : c);
 }
 function clampMss(ip, mss, adjust) {
@@ -24026,7 +24946,7 @@ function rewriteQuote(ip, which, from, to) {
 	const at = q + qihl + (qproto === PROTO_TCP$1 ? 16 : 6);
 	if (first && (qproto === PROTO_TCP$1 || qproto === PROTO_UDP$1) && ip.length >= at + 2 && !(qproto === PROTO_UDP$1 && u16(ip, at) === 0)) adjust32(ip, at, from, to);
 	put16(ip, ihl + 2, 0);
-	put16(ip, ihl + 2, fold$1(sum16$1(ip, ihl, ip.length - ihl)));
+	put16(ip, ihl + 2, fold(sum16(ip, ihl, ip.length - ihl)));
 }
 const FRAG_NEEDED = "frag-needed";
 function tunnelEgress(ip, tun, mtu, stats) {
@@ -24255,17 +25175,6 @@ const ip4$1 = (s) => s.split(".").reduce((a, b) => (a << 8 | Number(b)) >>> 0, 0
 const ip4str = (n) => `${n >>> 24}.${n >>> 16 & 255}.${n >>> 8 & 255}.${n & 255}`;
 function parseMac(s) {
 	return Uint8Array.from(s.split(":").map((h) => parseInt(h, 16)));
-}
-function sum16(u8, off, len, s = 0) {
-	const end = off + len;
-	let i = off;
-	for (; i + 1 < end; i += 2) s += u8[i] << 8 | u8[i + 1];
-	if (i < end) s += u8[i] << 8;
-	return s;
-}
-function fold(s) {
-	while (s > 65535) s = (s & 65535) + Math.floor(s / 65536);
-	return ~s & 65535;
 }
 const seqLt = (a, b) => (a - b | 0) < 0;
 const seqLe = (a, b) => (a - b | 0) <= 0;
@@ -28708,26 +29617,33 @@ async function createKernelInWorker(platform, opts, progress, gpu, mounts = [], 
 	}
 	let spec, transfer;
 	let tailscale;
+	const inputAbort = opts.initrd == null ? void 0 : new AbortController();
+	const inputSignal = inputAbort && signal ? AbortSignal.any([inputAbort.signal, signal]) : inputAbort?.signal ?? signal;
 	try {
-		let kernel, kernelTransfer = [], compileMs;
-		if (compileHere) {
+		const prepareKernel = async () => {
+			if (!compileHere) return toWorkerSource(src, platform, "kernel", progress, inputSignal);
 			const t0 = performance.now();
 			progress({ stage: "compile" });
-			kernel = await loadKernelModule(src, {
+			const kernel = await loadKernelModule(src, {
 				what: "kernel",
 				readFile: platform.readFile,
 				onProgress: progress,
-				signal,
+				signal: inputSignal,
 				smp: (opts.cpus ?? 1) > 1
 			});
-			compileMs = performance.now() - t0;
-			progress({
+			const ms = performance.now() - t0;
+			if (!inputSignal?.aborted) progress({
 				stage: "compiled",
-				ms: compileMs,
+				ms,
 				memory64: moduleIsMemory64(kernel)
 			});
-		} else [kernel, kernelTransfer] = await toWorkerSource(src, platform, "kernel", progress, signal);
-		const [initrd, initrdTransfer] = opts.initrd == null ? [opts.initrd, []] : await toWorkerSource(opts.initrd, platform, "initrd", progress, signal);
+			return [
+				kernel,
+				[],
+				ms
+			];
+		};
+		const [[kernel, kernelTransfer, compileMs], [initrd, initrdTransfer]] = await Promise.all([prepareKernel(), opts.initrd == null ? [opts.initrd, []] : toWorkerSource(opts.initrd, platform, "initrd", progress, inputSignal)]);
 		if (initrd instanceof WebAssembly.Module) throw new BootError("download", "initrd: a WebAssembly.Module is not an initramfs");
 		if (signal?.aborted) throw new BootError("download", "aborted", { cause: signal.reason });
 		const [disks, diskTransfer] = toWorkerDisks(opts.disks ?? [], platform);
@@ -28751,6 +29667,7 @@ async function createKernelInWorker(platform, opts, progress, gpu, mounts = [], 
 			memoryFallbackMiB: opts.memoryFallbackMiB ?? platform.defaultMemoryFallbackMiB,
 			memory64: opts.memory64,
 			jit: opts.jit,
+			aslr: opts.aslr,
 			cpus: opts.cpus,
 			consoleSize: opts.consoleSize,
 			statsIntervalMs: STATS_INTERVAL_MS,
@@ -28786,6 +29703,7 @@ async function createKernelInWorker(platform, opts, progress, gpu, mounts = [], 
 			...restoreTransfer
 		];
 	} catch (e) {
+		inputAbort?.abort(e);
 		tailscale?.close();
 		vm.abandon(e?.message ?? String(e));
 		throw e;
@@ -29238,7 +30156,7 @@ async function createKernelOn(platform, opts = {}) {
 	const owned = built.disks.filter((d) => !items.includes(d));
 	if (distro?.owned) owned.push(distro.disk);
 	const disks = distro ? [distro.disk, ...built.disks] : built.disks;
-	const cmdline = opts.cmdline ?? (initrdBytes === void 0 && bundled.initrd && bundled.cmdline ? bundled.cmdline : disks.length && !initrd ? "console=hvc0 root=/dev/wda rw" : "console=hvc0 rdinit=/init");
+	const cmdline = (opts.cmdline ?? (initrdBytes === void 0 && bundled.initrd && bundled.cmdline ? bundled.cmdline : disks.length && !initrd ? "console=hvc0 root=/dev/wda rw" : "console=hvc0 rdinit=/init")) + (opts.aslr ? " kw.aslr=1" : "");
 	let tailscale;
 	let net;
 	try {
@@ -37912,4 +38830,4 @@ async function loadVkShader(wasm) {
 		return r;
 	} };
 }
-export { ABS_MAX, ABS_X, ABS_Y, ANSI, ATT_MTU, BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, BT_RX_WINDOW, BT_TX_WINDOW, BU, BaseDisk, BluetoothDevice, BluetoothHost, BootError, CAMERA_CODECS, CAMERA_FOURCC_H264, CAMERA_FOURCC_I420, CAMERA_FOURCC_NV12, CAMERA_FOURCC_YUYV, CAMERA_MAX_FRAME_BYTES, CAPTURE_MAX_S, CAPTURE_TARGET_S, CHUNK_CLOCK, CHUNK_QUEUE_BYTES, CHUNK_QUEUE_MAX, CMD_PORT, CameraChunkQueue, CameraFrameStore, CameraFramesReader, CameraFramesWriter, CameraHost, ChunkGate, ChunkRingReader, ChunkRingWriter, CommandError, Conn, ConsoleRouter, CowDisk, DEFAULT_DISPLAY_SIZE, DEVICE_SPEC_VERSION, DOM_CODE_TO_LINUX, DRM_FORMATS, DT, Deframer, DiskInUseError, DisplayHost, DistroDisk, EV_ABS, EV_KEY, EV_REL, EV_SYN, FAKE_LOOPBACK_CHAR, FAKE_LOOPBACK_SERVICE, FOURCC_XRGB8888, FS_DEFAULT_OWNER, F_DISCARD, F_FLUSH, F_RO, F_WRITE_ZEROES, FakeGattCentral, FakeSerialBackend, FakeUsbBackend, FlushTracker, FsError, GATT_PROP_BROADCAST, GATT_PROP_EXTENDED, GATT_PROP_INDICATE, GATT_PROP_NOTIFY, GATT_PROP_READ, GATT_PROP_SIGNED_WRITE, GATT_PROP_WRITE, GATT_PROP_WRITE_NO_RESPONSE, GL_FORWARDER, GL_PORT, GattError, GlHost, H264Pattern, H264_PROFILES, H4Framer, H4StreamController, HOLD_CLOCK_LAG_MS, HTTP_MAX_HEADER_BYTES, HttpBase, IMPORTANT, INPUT_KEYBOARD, INPUT_MOUSE, INPUT_TABLET, IRQ_BT, IRQ_SERIAL, IRQ_SYNC, IRQ_USB, InputHost, JitHost, KSTAMP, KWSPARSE_MAGIC, Kernel, KernelInstance, MAX_CPUS, MUX, MemoryFs, MountError, NetStack, OPFS_EXTENT, OpfsDisk, PROFILE_ANON, PROFILE_UNKNOWN, PtyError, REL_WHEEL, REL_X, REL_Y, RemoteTunnel, SCAN_REPEAT_MS, SERIAL_MAX_PORTS, SHM_PAGE_SIZE, SNAPSHOT_COMMIT_TIMEOUT_MS, SOUND_FORMAT_S16_LE, SOUND_FORMAT_U8, SS, SerialDevice, SerialHost, ShmClient, ShmDevice, ShmError, ShmInPlace, ShmShareServer, SnapshotCommitError, SoundHost, SoundInQueue, SoundInRingReader, SoundInRingWriter, SoundRingReader, SoundRingWriter, SparseBase, StreamHost, TTY_DETACH_TIMEOUT, TTY_FEATURE_CONNECT, TTY_FEATURE_DETACH, TTY_FEATURE_PIPES, TTY_FEATURE_USER, TTY_PORT, TTY_SIGNALS, TTY_VERSION, TU, TUNNEL_MTU, TtyFrameParser, UNUSED, USB_DEFAULT_PORTS, USB_MAX_PORTS, USB_PROTECTED_CLASSES, UsbDevice, UsbHost, VA_PORT, VK_ERROR_FEATURE_NOT_PRESENT, VK_FEATURES, VK_MAX_FRAME, VK_MAX_OBJECTS, VK_PORT, VK_SUBGROUP_SIZE, VSOCK_GUEST_CID, VSOCK_HEADER_SIZE, VSOCK_HOST_CID, VaHost, VirtualLeController, VkDeviceLost, VkHost, VkRenderer, VkResultError, VsockDevice, VsockError, VsockHost, WASI_EXEC_PORT, WorkerKernel, ZERO_BLOCK, ZeroBase, advertisingData, alignDown, alignUp, attachPty, avccToAnnexB, blackFrame, bundledBoot, camera420, camera420Layout, cameraCompressed, cameraFourcc, cameraFrameBytes, cameraInitBits, cameraPixelFormat, canonicalUuid, checkJspi, checkSupport, computeVariant, connectGuest, constrainBaseline, convertPcm, coreDevices, createCameraFrames, createChunkRing, createKernelOn, createSoundInRing, createSoundRing, createTailscaleClient, decodeHeader, decodeKwsparse, decodeSerialConfig, decodeSnapshot, decodeVsockHeader, deriveSpeed, deviceAddress, dkey, domButtonToLinux, domCodeToLinux, download, effectiveExt, encodeKwsparse, encodeSerialConfig, encodeSnapshot, encodeTtyAttach, encodeTtyFrame, encodeTtyOpen, encodeTtyResize, encodeVsockPacket, execSubprocess, extendDevices, fakeDemoPeripheral, fetchOver, fetchRoutes, filterConfig, firstLine, floatToPcm, formatAddress, formatProfile, fragmentInputs, frame, frame$1, frameToPpm, gunzipIfNeeded, gzipBlob, h264Codec, h264Level, h4Length, inlineShm, ip4$1 as ip4, ip4str, isDiskSpec, isNetSpec, isWhole, isZeroBlock, jitFma, jitSimd, jitTail, kwsparseHeader, loadBytes, loadKernelModule, loadTailscale, loadVkShader, moduleIsMemory64, nalTypes, nalUnits, newStats, noGpu, parameterSets, parseAddress, parseConfig, patternSource, pcmToFloat32, pipelineVariant, policyBackend, probeDistro, pruneDeadBindings, randomControllerAddress, readDistroHeader, readKwsparse, readTexture, relinkVertexOutputs, resolveTunnelName, rgbaTo, rgbaToI420, rgbaToNv12, rgbaToYuyv, serveWasiProgramsWith, sharedMemoryAvailable, shortUuid, smpKernelFromBundle, snapshotCpuMismatch, snapshotDeviceMismatch, snapshotDiskMismatch, spawnPty, spawnSubprocess, symbolizeProfile, testPattern, vkDeviceDescriptor, wavHeader, wispBackend, withParameterSets, xrgbToRgba, yuv420To };
+export { ABS_MAX, ABS_X, ABS_Y, ANSI, ATT_MTU, BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, BT_RX_WINDOW, BT_TX_WINDOW, BU, BaseDisk, BluetoothDevice, BluetoothHost, BootError, CAMERA_CODECS, CAMERA_FOURCC_H264, CAMERA_FOURCC_I420, CAMERA_FOURCC_NV12, CAMERA_FOURCC_YUYV, CAMERA_MAX_FRAME_BYTES, CAPTURE_MAX_S, CAPTURE_TARGET_S, CHUNK_CLOCK, CHUNK_QUEUE_BYTES, CHUNK_QUEUE_MAX, CMD_PORT, CameraChunkQueue, CameraFrameStore, CameraFramesReader, CameraFramesWriter, CameraHost, ChunkGate, ChunkRingReader, ChunkRingWriter, CommandError, Conn, ConsoleRouter, CowDisk, DEFAULT_DISPLAY_SIZE, DEVICE_SPEC_VERSION, DOM_CODE_TO_LINUX, DRM_FORMATS, DT, Deframer, DiskInUseError, DisplayHost, DistroDisk, EV_ABS, EV_KEY, EV_REL, EV_SYN, FAKE_LOOPBACK_CHAR, FAKE_LOOPBACK_SERVICE, FOURCC_XRGB8888, FS_DEFAULT_OWNER, F_DISCARD, F_FLUSH, F_RO, F_WRITE_ZEROES, FakeGattCentral, FakeSerialBackend, FakeUsbBackend, FlushTracker, FsError, GATT_PROP_BROADCAST, GATT_PROP_EXTENDED, GATT_PROP_INDICATE, GATT_PROP_NOTIFY, GATT_PROP_READ, GATT_PROP_SIGNED_WRITE, GATT_PROP_WRITE, GATT_PROP_WRITE_NO_RESPONSE, GL_FORWARDER, GL_PORT, GattError, GlHost, H264Pattern, H264_PROFILES, H4Framer, H4StreamController, HOLD_CLOCK_LAG_MS, HTTP_MAX_HEADER_BYTES, HttpBase, IMPORTANT, INPUT_KEYBOARD, INPUT_MOUSE, INPUT_TABLET, IRQ_BT, IRQ_SERIAL, IRQ_SYNC, IRQ_USB, InputHost, JitHost, KSTAMP, KWSPARSE_MAGIC, Kernel, KernelInstance, MAX_CPUS, MUX, MemoryFs, MountError, NetStack, OPFS_EXTENT, OpfsDisk, PROFILE_ANON, PROFILE_UNKNOWN, PtyError, REL_WHEEL, REL_X, REL_Y, RemoteTunnel, SCAN_REPEAT_MS, SERIAL_MAX_PORTS, SHM_PAGE_SIZE, SNAPSHOT_COMMIT_TIMEOUT_MS, SOUND_FORMAT_S16_LE, SOUND_FORMAT_U8, SS, SerialDevice, SerialHost, ShmClient, ShmDevice, ShmError, ShmInPlace, ShmShareServer, SnapshotCommitError, SoundHost, SoundInQueue, SoundInRingReader, SoundInRingWriter, SoundRingReader, SoundRingWriter, SparseBase, StreamHost, TTY_DETACH_TIMEOUT, TTY_FEATURE_CONNECT, TTY_FEATURE_DETACH, TTY_FEATURE_PIPES, TTY_FEATURE_USER, TTY_PORT, TTY_SIGNALS, TTY_VERSION, TU, TUNNEL_MTU, TtyFrameParser, UNUSED, USB_DEFAULT_PORTS, USB_MAX_PORTS, USB_PROTECTED_CLASSES, UsbDevice, UsbHost, VA_PORT, VK_ERROR_FEATURE_NOT_PRESENT, VK_FEATURES, VK_MAX_FRAME, VK_MAX_OBJECTS, VK_PORT, VK_SUBGROUP_SIZE, VSOCK_GUEST_CID, VSOCK_HEADER_SIZE, VSOCK_HOST_CID, VaHost, VirtualLeController, VkDeviceLost, VkHost, VkRenderer, VkResultError, VsockDevice, VsockError, VsockHost, WASI_EXEC_PORT, WorkerKernel, ZERO_BLOCK, ZeroBase, advertisingData, alignDown, alignUp, attachPty, avccToAnnexB, blackFrame, bundledBoot, camera420, camera420Layout, cameraCompressed, cameraFourcc, cameraFrameBytes, cameraInitBits, cameraPixelFormat, canonicalUuid, checkJspi, checkSupport, computeVariant, connectGuest, constrainBaseline, convertPcm, coreDevices, createCameraFrames, createChunkRing, createKernelOn, createSoundInRing, createSoundRing, createTailscaleClient, decodeHeader, decodeKwsparse, decodeSerialConfig, decodeSnapshot, decodeVsockHeader, deriveSpeed, deviceAddress, dkey, domButtonToLinux, domCodeToLinux, download, effectiveExt, encodeKwsparse, encodeSerialConfig, encodeSnapshot, encodeTtyAttach, encodeTtyFrame, encodeTtyOpen, encodeTtyResize, encodeVsockPacket, execSubprocess, extendDevices, fakeDemoPeripheral, fetchOver, fetchRoutes, filterConfig, firstLine, floatToPcm, formatAddress, formatProfile, fragmentInputs, frame, frame$1, frameToPpm, gunzipIfNeeded, gzipBlob, h264Codec, h264Level, h4Length, inlineShm, ip4$1 as ip4, ip4str, isDiskSpec, isNetSpec, isWhole, isZeroBlock, jitFma, jitSimd, jitTail, jitWideMul, kwsparseHeader, loadBytes, loadKernelModule, loadTailscale, loadVkShader, moduleIsMemory64, nalTypes, nalUnits, newStats, noGpu, parameterSets, parseAddress, parseConfig, patternSource, pcmToFloat32, pipelineVariant, policyBackend, probeDistro, pruneDeadBindings, randomControllerAddress, readDistroHeader, readKwsparse, readTexture, relinkVertexOutputs, resolveTunnelName, rgbaTo, rgbaToI420, rgbaToNv12, rgbaToYuyv, serveWasiProgramsWith, sharedMemoryAvailable, shortUuid, smpKernelFromBundle, snapshotCpuMismatch, snapshotDeviceMismatch, snapshotDiskMismatch, spawnPty, spawnSubprocess, symbolizeProfile, testPattern, vkDeviceDescriptor, wavHeader, wispBackend, withParameterSets, xrgbToRgba, yuv420To };

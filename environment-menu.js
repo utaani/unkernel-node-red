@@ -26,6 +26,7 @@ const labels = {
   'help-tailnet': t('このタブで使う Tailscale の端末名を指定します。初回は Tailscale 設定からログインしてください。', 'Sets the Tailscale device name for this tab. Sign in from Tailscale settings the first time.'),
   'help-fresh': t('この起動では保存済みの初期状態を使わず、空の Node-RED を起動します。', 'Start with an empty Node-RED without using the saved initial state for this launch.'),
   'help-fresh-all': t('空の Node-RED を起動し、カーネルと配布イメージも取得し直します。', 'Start with an empty Node-RED and fetch the kernel and images again.'),
+  'help-cpus': t('ゲストの CPU 数を 1 または 2 に指定します。既定値は 1 です。ブラウザ環境によっては 1 CPU で起動します。', 'Request 1 or 2 guest CPUs. The default is 1. Some browser environments can only start 1 guest CPU.'),
   'help-close': t('閉じる', 'Close'),
 };
 for (const [id, label] of Object.entries(labels)) byId(id).textContent = label;

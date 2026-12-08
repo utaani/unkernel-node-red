@@ -901,8 +901,15 @@ interface CpuBlocker {
 interface CpuInit {
   /** The CPU number (1..). */
   cpu: number;
-  /** The idle task (kw_secondary_entry's argument). */
+  /** The idle task (kw_secondary_entry's argument), unless `go` brings it. */
   idle: bigint;
+  /**
+   * A thread started before the kernel asks for it (Kernel.startCpu()):
+   * it instantiates the module, then waits until [0] is 1 (wasm_cpu_start)
+   * and takes the idle task from the BigInt64 at [1] (bytes 8..15). One
+   * that fails before then sets [0] to 2 (compareExchange, as the host).
+   */
+  go?: Int32Array;
   /**
    * The kernel is a restored snapshot: enter kw_secondary_resume, which
    * runs the CPU's saved idle task on, instead of kw_secondary_entry
@@ -1639,6 +1646,8 @@ export declare function jitFma(): boolean;
  * (a hop costs 7.5 ns there against 3.3 on the Mac), so phones stay off.
  */
 export declare function jitTail(): boolean;
+/** Whether this engine compiles Wasm wide multiply (cap bit 10; Node 24 does not). */
+export declare function jitWideMul(): boolean;
 export declare class JitHost {
   #private;
   readonly stats: JitStats;
@@ -5464,6 +5473,17 @@ export declare class Kernel {
   secondaries: CpuEndpoint[];
   /** Their JIT hosts' counters (CpuInit.jitMirror), in the order they started. */
   jitMirrors: Float64Array[];
+  /**
+   * The other CPUs' threads before the kernel starts them (startCpu()):
+   * instantiated, each waiting on its CpuInit.go.
+   */
+  standby: Map<number, {
+    ep: CpuEndpoint;
+    jitMirror: Float64Array;
+    go: Int32Array;
+  }>;
+  /** Standby threads dropped after they failed: their later messages are ignored. */
+  abandoned: WeakSet<CpuEndpoint>;
   /** With more than one CPU: the console ring every CPU writes (console-ring.ts). */
   conRing: ConsoleRing | null;
   /** What a full ring makes a CPU do: "wait" when another thread reads it, else this host reads it. */
@@ -5508,8 +5528,21 @@ export declare class Kernel {
    * parked and every other CPU held (holdForCommit()).
    */
   advanceClock(ms: number): void;
-  /** wasm_cpu_start(cpu, idle): start a secondary CPU's thread. */
+  /**
+   * wasm_cpu_start(cpu, idle): start a secondary CPU's thread, or let its
+   * waiting one run. A thread takes tens of milliseconds to start (a
+   * worker's isolate and its script), and the kernel brings its CPUs up
+   * one after another, each waiting for the last: the first one asked
+   * for starts the threads of the CPUs after it too, which instantiate
+   * the module and wait on their CpuInit.go for their turn. One that
+   * cannot start then is started at its turn.
+   */
   startCpu(cpu: number, idle: bigint): number;
+  /** Start CPU `cpu`'s thread (Platform.spawnCpu); undefined, logged, if the platform cannot. */
+  spawnCpuThread(cpu: number, idle: bigint, go: Int32Array | undefined, log: boolean): {
+    ep: CpuEndpoint;
+    jitMirror: Float64Array;
+  } | undefined;
   /**
    * Console output of CPU 0 (fd_write 1): mem[p, p + len). With other
    * CPUs, into the ring, behind what they wrote before. Where this host
@@ -7985,6 +8018,8 @@ interface WorkerBootSpec {
   memoryFallbackMiB?: number[];
   memory64?: boolean;
   jit?: boolean;
+  /** CreateKernelOptions.aslr: `kw.aslr=1` on the command line. */
+  aslr?: boolean;
   /** CPUs for an SMP kernel (CreateKernelOptions.cpus); the worker starts their threads itself. */
   cpus?: number;
   consoleSize?: {
@@ -8992,6 +9027,16 @@ export interface CreateKernelOptions {
    * interpreter only.
    */
   jit?: boolean;
+  /**
+   * Guest address-space layout randomisation (ASLR): true appends
+   * `kw.aslr=1` to the command line, which the bundled initramfs reads
+   * (kernel.randomize_va_space 2, Linux's default). Default false: it
+   * boots with ASLR off (0), so a program gets the same addresses in
+   * every run, which kwemu runs faster (it reuses code compiled by
+   * earlier processes) and more evenly. A kernel booted without the
+   * bundled initramfs keeps Linux's default (on).
+   */
+  aslr?: boolean;
   /**
    * CPUs to give an SMP kernel (a kernel built with CONFIG_SMP; kernel.md,
    * SMP): each runs in its own thread on a shared memory, so it needs a

@@ -30,7 +30,7 @@ Wisp リレーを指定せずに `?tailnet=端末名` で開く場合も、高�
 
 ## 仕組み
 
-- Web Worker で [unkernel `v0.3.0-261202-b033dc7`](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261202-b033dc7) を起動し、`alpine.erofs` を Alpine のルートに使います。圧縮した ext4 イメージから Node-RED 5.0.10 と Node.js 24.22.3 を読み込みます。
+- Web Worker で [unkernel `v0.3.0-261207-8a09fc1`](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261207-8a09fc1) を起動し、`alpine.erofs` を Alpine のルートに使います。圧縮した ext4 イメージから Node-RED 5.0.10 と Node.js 24.22.3 を読み込みます。
 - 起動ページがゲストの Web Worker を保持し、Node-RED のエディターは同じページ内の iframe で開きます。これにより、ゲストを動かしている親ページを開いたまま、エディターに専用の URL を持たせられます。エディターはその URL を基準に、JavaScript、CSS、フロー API を相対パスで読み込みます。
 - Service Worker は `editor/<セッションID>/` 以下の HTTP リクエストを起動元のタブへ渡し、親ページが unkernel の `vm.fetch()` でゲストの Node-RED に届けます。ライブ通知は、ゲスト内の WebSocket から HTTP ポーリングでエディターに届けます。
 - 「操作」メニューの「エディターを再読み込み」は、iframe 内のエディターだけを再読み込みします。ゲストは動き続け、デプロイ済みのフローや追加済みのノードが残ります。未デプロイの編集は先にデプロイするかエクスポートしてください。
@@ -80,9 +80,14 @@ Node-REDにカスタムノード [FlowFuse Dashboard](https://dashboard.flowfuse
 
 ゲストOS上で大きなフローを開発したり、ダッシュボードのような巨大なカスタムノードを導入した状態を、ローカルPCにバックアップできる機能です。「操作」→「Node-RED 環境のバックアップ・リストア…」を開き、「バックアップ」を押すと、ゲストOSの /data/user ディレクトリをtar.gzにアーカイブしたのち、ローカルPCにダウンロードできます。（アーカイブの作成には時間がかかりますので、「バックアップを保存しました」表示がでるまでお待ちください）同じ画面の「リストア」は、バックアップしたアーカイブを使ってゲストOSにリストアする機能です。リストア後、ゲストOSは再起動しますので、少し時間がかかります。
 
-### ヘルプ
+### 起動オプション
 
-「操作」→「ヘルプ…」では、対応する URL 引数 `wisp` と `tailnet` の説明を読み、URL 例をコピーできます。Node-RED の起動中も開けます。
+- `?wisp=<URL>` で、外向き通信に使う Wisp リレーを指定します。
+- `?tailnet=端末名` で、このタブの Tailscale 端末名を指定します。
+- `?fresh=1` で空のゲストを起動します。`?fresh=all` ではカーネルと配布イメージも取得し直します。
+- `?cpus=2` を指定すると、対応するブラウザ環境でゲストを2 CPUで起動できます。処理を並行して実行できるため、起動やノードの導入が速くなったり、フローを動かしながらターミナルで作業しやすくなったりする場合があります。既定値は1 CPUです。実際の CPU 数はツールバーで確認できます。
+
+詳細とコピーできる URL の例は「操作 → ヘルプ…」でも確認できます。Node-RED の起動中も開けます。
 
 ### ゲストにファイルをアップロード
 
@@ -170,10 +175,10 @@ Windows で Node.js 版の Wisp リレーを使ったテストでは、「ノー
 
 | 配布物 | ライセンスと上流情報 |
 | --- | --- |
-| `sdk-v0261202/` の unkernel JavaScript SDK | MIT。[unkernel の MIT ライセンス](https://github.com/pithings/unkernel/blob/b033dc7/LICENSE-MIT) |
-| `sdk-v0261202/unkernel.wasm` | GPL-2.0-only の Linux カーネルと、初期ファイルシステム内の BusyBox などを含みます。[unkernel のライセンス情報](https://github.com/pithings/unkernel/blob/b033dc7/THIRD-PARTY.md) |
-| `sdk-v0261202/virgl.mjs`、`virgl.wasm`、`kwvk-naga.wasm` | unkernel の GL 描画モジュールと Vulkan シェーダー変換モジュール。上流のライセンス情報では GPL-2.0-or-later とされています。[unkernel のライセンス情報](https://github.com/pithings/unkernel/blob/b033dc7/THIRD-PARTY.md) |
-| `alpine.erofs` | AArch64 版 Alpine Linux のユーザーランド。BusyBox、`apk-tools`、`libapk`、`scanelf` など、GPL-2.0-only のパッケージを含みます。[使用した上流リリース](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261202-b033dc7) |
+| `sdk-v0261207/` の unkernel JavaScript SDK | MIT。[unkernel の MIT ライセンス](https://github.com/pithings/unkernel/blob/8a09fc1/LICENSE-MIT) |
+| `sdk-v0261207/unkernel.wasm` | GPL-2.0-only の Linux カーネルと、初期ファイルシステム内の BusyBox などを含みます。[unkernel のライセンス情報](https://github.com/pithings/unkernel/blob/8a09fc1/THIRD-PARTY.md) |
+| `sdk-v0261207/virgl.mjs`、`virgl.wasm`、`kwvk-naga.wasm` | unkernel の GL 描画モジュールと Vulkan シェーダー変換モジュール。上流のライセンス情報では GPL-2.0-or-later とされています。[unkernel のライセンス情報](https://github.com/pithings/unkernel/blob/8a09fc1/THIRD-PARTY.md) |
+| `alpine.erofs` | AArch64 版 Alpine Linux のユーザーランド。BusyBox、`apk-tools`、`libapk`、`scanelf` など、GPL-2.0-only のパッケージを含みます。[使用した上流リリース](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261207-8a09fc1) |
 | `node-red.kwsparse.gz` | [Node-RED（Apache-2.0）](https://github.com/node-red/node-red/blob/main/LICENSE)、[Node.js と同梱コンポーネント](https://github.com/nodejs/node/blob/v24.22.3/LICENSE)、Alpine のライブラリ、npm 依存パッケージを含みます。同梱の `libapk.so.3.0.0` は GPL-2.0-only です。 |
 | `terminal/` の xterm.js と fit アドオン | MIT。[xterm.js のライセンス](terminal/LICENSE-xterm)・[fit アドオンのライセンス](terminal/LICENSE-addon-fit) |
 
