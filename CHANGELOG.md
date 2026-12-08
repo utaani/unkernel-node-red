@@ -4,6 +4,7 @@ Changes to the public browser demo, grouped by commit date.
 
 ## 2026-12-08
 
+- Retry failed startups once with fresh runtime files, show saving progress, and rebuild eligible fast-start states with `fresh=all`. ([452de19](https://github.com/utaani/unkernel-node-red/commit/452de19713fccd714e599da55d6fb95dce6adc03))
 - Refreshed the English and Japanese Actions menu screenshots to show **Open Node Page…**. ([b7fa90d](https://github.com/utaani/unkernel-node-red/commit/b7fa90d3676c7a5e9f9f011263614b5f5cdbce5a))
 - Added **Open Node Page…** to the Actions menu for custom node paths, with HTTP streaming support for Worldmap and bilingual usage instructions. ([0f2d487](https://github.com/utaani/unkernel-node-red/commit/0f2d48742b4b6d241a7c64fb0ec2bdd387c7f14a))
 - Added complete URL examples and explained how to combine startup options in both READMEs. ([7d88727](https://github.com/utaani/unkernel-node-red/commit/7d88727b41d66d413d40897fd754e771c383405a))
