@@ -2,6 +2,10 @@
 
 Changes to the public browser demo, grouped by commit date.
 
+## 2026-12-08
+
+- Updated to unkernel `v0.3.0-261207-8a09fc1` and added `cpus=1|2`, actual CPU reporting, separate fast-start states, and a bilingual startup options guide. ([385d4d1](https://github.com/utaani/unkernel-node-red/commit/385d4d1a3bf02e452abad5964a774897c6c621ce))
+
 ## 2026-12-04
 
 - Documented direct editor access over Tailscale in both READMEs and included localized screenshots. ([9a7f78a](https://github.com/utaani/unkernel-node-red/commit/9a7f78a937733711c0acedc2950f1bd153a96e12))
