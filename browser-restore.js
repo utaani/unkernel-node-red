@@ -17,7 +17,7 @@ export async function loadRuntimeArchive() {
     return new Blob([await response.arrayBuffer()]);
   }
   // The static site already carries the ZIP's uncompressed files. Reuse them.
-  const response = await fetch(new URL('archive-runtime-layout.json', siteRoot));
+  const response = await fetch(new URL('archive-runtime-layout-e33fa0c.json', siteRoot));
   if (!response.ok) throw new Error('Runtime layout HTTP ' + response.status);
   const layout = await response.json();
   const decode = encoded => Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
@@ -53,8 +53,19 @@ function runtimeEntries(bytes) {
     entries.set(name, new Uint8Array(bytes, data, length));
     offset = data + length;
   }
-  for (const name of ['index.html', 'boot.js', 'alpine.erofs', 'sdk-v0261207/unkernel.wasm']) {
+  for (const name of ['index.html', 'boot.js']) {
     if (!entries.has(name)) throw new Error('Missing runtime file: ' + name);
+  }
+  const images = [
+    ['alpine.erofs', 'sdk-v0261207/unkernel.wasm'],
+    ['alpine-e33fa0c.erofs', 'sdk-v0261208/unkernel.wasm'],
+  ];
+  if (!images.some(pair => pair.every(name => entries.has(name)))) {
+    throw new Error('Missing Alpine image or unkernel binary');
+  }
+  if (!entries.has('alpine.erofs')) {
+    entries.set('alpine.erofs', entries.get('alpine-e33fa0c.erofs'));
+    entries.delete('alpine-e33fa0c.erofs');
   }
   return entries;
 }
