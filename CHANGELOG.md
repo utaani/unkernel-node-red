@@ -4,6 +4,7 @@ Changes to the public browser demo, grouped by commit date.
 
 ## 2026-12-09
 
+- Update the unkernel SDK and Alpine image to `v0.3.0-261208-e33fa0c`, rebuild fast-start states for the new version, and keep approved guest archives from earlier versions restorable. ([0b14e77](https://github.com/utaani/unkernel-node-red/commit/0b14e77e54202492790c03d1a9bb6df9617a186f))
 - Document the guest save and restore commands in both Actions menu guides and link directly to the localized menu screenshots. ([b1b919b](https://github.com/utaani/unkernel-node-red/commit/b1b919be3e270fbcb2357d2e512dd49b5c51218c))
 - Add portable guest archives with local browser restoration, saved CPU and network settings, and illustrated English and Japanese instructions. ([40cb452](https://github.com/utaani/unkernel-node-red/commit/40cb452cecf83e06964cb58d40bf9be88f2cbde2))
 
