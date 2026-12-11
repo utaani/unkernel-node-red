@@ -17,7 +17,7 @@ export async function loadRuntimeArchive() {
     return new Blob([await response.arrayBuffer()]);
   }
   // The static site already carries the ZIP's uncompressed files. Reuse them.
-  const response = await fetch(new URL('archive-runtime-layout-e33fa0c.json', siteRoot));
+  const response = await fetch(new URL('archive-runtime-layout-8c60aa6.json', siteRoot));
   if (!response.ok) throw new Error('Runtime layout HTTP ' + response.status);
   const layout = await response.json();
   const decode = encoded => Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
@@ -59,13 +59,14 @@ function runtimeEntries(bytes) {
   const images = [
     ['alpine.erofs', 'sdk-v0261207/unkernel.wasm'],
     ['alpine-e33fa0c.erofs', 'sdk-v0261208/unkernel.wasm'],
+    ['alpine-8c60aa6.erofs', 'sdk-v0261211/unkernel.wasm'],
   ];
-  if (!images.some(pair => pair.every(name => entries.has(name)))) {
-    throw new Error('Missing Alpine image or unkernel binary');
-  }
-  if (!entries.has('alpine.erofs')) {
-    entries.set('alpine.erofs', entries.get('alpine-e33fa0c.erofs'));
-    entries.delete('alpine-e33fa0c.erofs');
+  const imagesForRuntime = images.find(pair => pair.every(name => entries.has(name)));
+  if (!imagesForRuntime) throw new Error('Missing Alpine image or unkernel binary');
+  const [alpinePath] = imagesForRuntime;
+  if (alpinePath !== 'alpine.erofs') {
+    entries.set('alpine.erofs', entries.get(alpinePath));
+    entries.delete(alpinePath);
   }
   return entries;
 }

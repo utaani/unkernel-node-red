@@ -1,11 +1,11 @@
-import { siteRoot, workerURL as workerUrl } from './browser-restore.js?v=e33fa0c';
-import { parseWispRelay, prepareGuestArchive, setupGuestArchive, trackGuestProcess } from './guest-archive.js?v=e33fa0c';
-import { createKernel } from './sdk-v0261208/web.mjs';
+import { siteRoot, workerURL as workerUrl } from './browser-restore.js?v=8c60aa6';
+import { parseWispRelay, prepareGuestArchive, setupGuestArchive, trackGuestProcess } from './guest-archive.js?v=8c60aa6';
+import { createKernel } from './sdk-v0261211/web.mjs';
 import { prepareTailnetGuest, setupTailnet } from './tailnet.js?v=archive-1';
 import { enableTerminal } from './terminal/session.js?v=panel-4';
 
 const versions = document.querySelector('#versions');
-const unkernelVersion = 'v0.3.0-261208-e33fa0c';
+const unkernelVersion = 'v0.3.0-261211-8c60aa6';
 versions.textContent = 'unkernel ' + unkernelVersion;
 
 const status = document.querySelector('#status');
@@ -134,7 +134,7 @@ const cpuStatus = document.querySelector('#cpu-status');
 if (cpuOption !== null && cpuOption !== '1' && cpuOption !== '2') {
   cpuStatus.textContent = localize('cpus は 1 または 2 を指定してください。', 'Use cpus=1 or cpus=2.');
 }
-const diskVersion = 'e33fa0c-data3-768m-archive1-' + configuredCpus + 'cpu';
+const diskVersion = '8c60aa6-data3-768m-archive1-' + configuredCpus + 'cpu';
 const defaultAutomaticDisk = 'startup-autoclean-' + diskVersion;
 
 async function lockAutomaticDisk(automaticDisk) {
@@ -208,11 +208,11 @@ async function boot(backupFile, attempt, retry, context) {
     return image;
   }
   let restoring = false;
-  const alpineUrl = new URL(savedCpus === undefined ? './alpine-e33fa0c.erofs' : './alpine.erofs', location.href);
+  const alpineUrl = new URL(savedCpus === undefined ? './alpine-8c60aa6.erofs' : './alpine.erofs', location.href);
   const [image, alpine, wasm] = await Promise.all([
     fetchImage('./node-red.kwsparse.gz?v=3'),
     downloadAgain ? fetchImage(alpineUrl) : undefined,
-    downloadAgain ? fetchImage('./sdk-v0261208/unkernel.wasm') : undefined,
+    downloadAgain ? fetchImage('./sdk-v0261211/unkernel.wasm') : undefined,
   ]);
   const disk = { kind: 'data', name: 'node-red-aarch64-data', mode: 'snapshot',
     template: new Uint8Array(await image.arrayBuffer()) };
@@ -220,7 +220,7 @@ async function boot(backupFile, attempt, retry, context) {
   let restore;
   let automaticDirectories;
   let seedAutomatically = false;
-  const automaticDisk = tailscale ? 'startup-tailnet-e33fa0c-editor1-data3-768m-archive1-' + configuredCpus + 'cpu-' + tailscale.hostname : defaultAutomaticDisk;
+  const automaticDisk = tailscale ? 'startup-tailnet-8c60aa6-editor1-data3-768m-archive1-' + configuredCpus + 'cpu-' + tailscale.hostname : defaultAutomaticDisk;
   const automaticReadyKey = automaticDisk + ':ready';
   const autoEligible = savedCpus === undefined && !retry && fresh !== '1' &&
     !backupFile && !wispEnabled && (tailscale || !argumentsFromUrl.has('tailnet'));

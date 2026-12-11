@@ -32,7 +32,7 @@ Wisp リレーを指定せずに `?tailnet=端末名` で開く場合も、高�
 
 ## 仕組み
 
-- Web Worker で [unkernel `v0.3.0-261208-e33fa0c`](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261208-e33fa0c) を起動し、`alpine-e33fa0c.erofs` を Alpine のルートに使います。圧縮した ext4 イメージから Node-RED 5.0.10 と Node.js 24.22.3 を読み込みます。
+- Web Worker で [unkernel `v0.3.0-261211-8c60aa6`](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261211-8c60aa6) を起動し、`alpine-8c60aa6.erofs` を Alpine のルートに使います。圧縮した ext4 イメージから Node-RED 5.0.10 と Node.js 24.22.3 を読み込みます。
 - 起動ページがゲストの Web Worker を保持し、Node-RED のエディターは同じページ内の iframe で開きます。これにより、ゲストを動かしている親ページを開いたまま、エディターに専用の URL を持たせられます。エディターはその URL を基準に、JavaScript、CSS、フロー API を相対パスで読み込みます。
 - Service Worker は `editor/<セッションID>/` 以下の HTTP リクエストを起動元のタブへ渡し、親ページが unkernel の `vm.fetch()` でゲストの Node-RED に届けます。ライブ通知は、ゲスト内の WebSocket から HTTP ポーリングでエディターに届けます。
 - 「操作」メニューの「エディターを再読み込み」は、iframe 内のエディターだけを再読み込みします。ゲストは動き続け、デプロイ済みのフローや追加済みのノードが残ります。未デプロイの編集は先にデプロイするかエクスポートしてください。
@@ -206,10 +206,10 @@ Worldmap など、独自のパスでページを提供するノードは、操�
 
 | 配布物 | ライセンスと上流情報 |
 | --- | --- |
-| `sdk-v0261208/` の unkernel JavaScript SDK | MIT。[unkernel の MIT ライセンス](https://github.com/pithings/unkernel/blob/e33fa0c/LICENSE-MIT) |
-| `sdk-v0261208/unkernel.wasm` | GPL-2.0-only の Linux カーネルと、初期ファイルシステム内の BusyBox などを含みます。[unkernel のライセンス情報](https://github.com/pithings/unkernel/blob/e33fa0c/THIRD-PARTY.md) |
-| `sdk-v0261208/virgl.mjs`、`virgl.wasm`、`kwvk-naga.wasm` | unkernel の GL 描画モジュールと Vulkan シェーダー変換モジュール。上流のライセンス情報では GPL-2.0-or-later とされています。[unkernel のライセンス情報](https://github.com/pithings/unkernel/blob/e33fa0c/THIRD-PARTY.md) |
-| `alpine-e33fa0c.erofs` | AArch64 版 Alpine Linux のユーザーランド。BusyBox、`apk-tools`、`libapk`、`scanelf` など、GPL-2.0-only のパッケージを含みます。[使用した上流リリース](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261208-e33fa0c) |
+| `sdk-v0261211/` の unkernel JavaScript SDK | MIT。[unkernel の MIT ライセンス](https://github.com/pithings/unkernel/blob/8c60aa6/LICENSE-MIT) |
+| `sdk-v0261211/unkernel.wasm` | GPL-2.0-only の Linux カーネルと、初期ファイルシステム内の BusyBox などを含みます。[unkernel のライセンス情報](https://github.com/pithings/unkernel/blob/8c60aa6/THIRD-PARTY.md) |
+| `sdk-v0261211/virgl.mjs`、`virgl.wasm`、`kwvk-naga.wasm` | unkernel の GL 描画モジュールと Vulkan シェーダー変換モジュール。上流のライセンス情報では GPL-2.0-or-later とされています。[unkernel のライセンス情報](https://github.com/pithings/unkernel/blob/8c60aa6/THIRD-PARTY.md) |
+| `alpine-8c60aa6.erofs` | AArch64 版 Alpine Linux のユーザーランド。BusyBox、`apk-tools`、`libapk`、`scanelf` など、GPL-2.0-only のパッケージを含みます。[使用した上流リリース](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261211-8c60aa6) |
 | `node-red.kwsparse.gz` | [Node-RED（Apache-2.0）](https://github.com/node-red/node-red/blob/main/LICENSE)、[Node.js と同梱コンポーネント](https://github.com/nodejs/node/blob/v24.22.3/LICENSE)、Alpine のライブラリ、npm 依存パッケージを含みます。同梱の `libapk.so.3.0.0` は GPL-2.0-only です。 |
 | `terminal/` の xterm.js と fit アドオン | MIT。[xterm.js のライセンス](terminal/LICENSE-xterm)・[fit アドオンのライセンス](terminal/LICENSE-addon-fit) |
 

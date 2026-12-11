@@ -30,7 +30,7 @@ Fast startup saves the initial state of the unkernel virtual machine with an emp
 
 ## How it works
 
-- The demo starts [unkernel `v0.3.0-261208-e33fa0c`](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261208-e33fa0c) in a Web Worker and mounts `alpine-e33fa0c.erofs` as the Alpine root filesystem. It loads Node-RED 5.0.10 and Node.js 24.22.3 from a compressed ext4 image.
+- The demo starts [unkernel `v0.3.0-261211-8c60aa6`](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261211-8c60aa6) in a Web Worker and mounts `alpine-8c60aa6.erofs` as the Alpine root filesystem. It loads Node-RED 5.0.10 and Node.js 24.22.3 from a compressed ext4 image.
 - The parent page keeps the guest's Web Worker running and opens the Node-RED editor in an iframe with its own URL. The editor loads JavaScript, CSS, and the flow API relative to that URL.
 - The service worker forwards HTTP requests under `editor/<session-id>/` to the tab that started the guest. The parent page then uses unkernel's `vm.fetch()` to send them to Node-RED in the guest. The editor receives live notifications from the guest's WebSocket through HTTP polling.
 - **Actions → Reload editor** reloads the iframe. The guest keeps running, so deployed flows and installed nodes remain available. Deploy or export any pending edits first.
@@ -208,10 +208,10 @@ Code written for this demo is available under the [MIT License](LICENSE). Bundle
 
 | Distributed file | License and upstream information |
 | --- | --- |
-| unkernel JavaScript SDK in `sdk-v0261208/` | MIT. [unkernel MIT license](https://github.com/pithings/unkernel/blob/e33fa0c/LICENSE-MIT) |
-| `sdk-v0261208/unkernel.wasm` | Includes the GPL-2.0-only Linux kernel and BusyBox in the initial filesystem. [unkernel licensing information](https://github.com/pithings/unkernel/blob/e33fa0c/THIRD-PARTY.md) |
-| `sdk-v0261208/virgl.mjs`, `virgl.wasm`, and `kwvk-naga.wasm` | unkernel's GL renderer and Vulkan shader translator. Upstream lists these modules as GPL-2.0-or-later. [unkernel licensing information](https://github.com/pithings/unkernel/blob/e33fa0c/THIRD-PARTY.md) |
-| `alpine-e33fa0c.erofs` | Alpine Linux userspace for AArch64. Includes GPL-2.0-only packages such as BusyBox, `apk-tools`, `libapk`, and `scanelf`. [Upstream release used](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261208-e33fa0c) |
+| unkernel JavaScript SDK in `sdk-v0261211/` | MIT. [unkernel MIT license](https://github.com/pithings/unkernel/blob/8c60aa6/LICENSE-MIT) |
+| `sdk-v0261211/unkernel.wasm` | Includes the GPL-2.0-only Linux kernel and BusyBox in the initial filesystem. [unkernel licensing information](https://github.com/pithings/unkernel/blob/8c60aa6/THIRD-PARTY.md) |
+| `sdk-v0261211/virgl.mjs`, `virgl.wasm`, and `kwvk-naga.wasm` | unkernel's GL renderer and Vulkan shader translator. Upstream lists these modules as GPL-2.0-or-later. [unkernel licensing information](https://github.com/pithings/unkernel/blob/8c60aa6/THIRD-PARTY.md) |
+| `alpine-8c60aa6.erofs` | Alpine Linux userspace for AArch64. Includes GPL-2.0-only packages such as BusyBox, `apk-tools`, `libapk`, and `scanelf`. [Upstream release used](https://github.com/pithings/unkernel/releases/tag/v0.3.0-261211-8c60aa6) |
 | `node-red.kwsparse.gz` | Includes [Node-RED (Apache-2.0)](https://github.com/node-red/node-red/blob/main/LICENSE), [Node.js and bundled components](https://github.com/nodejs/node/blob/v24.22.3/LICENSE), Alpine libraries, and npm dependencies. The bundled `libapk.so.3.0.0` is GPL-2.0-only. |
 | xterm.js and its fit addon in `terminal/` | MIT. [xterm.js license](terminal/LICENSE-xterm) · [Fit addon license](terminal/LICENSE-addon-fit) |
 

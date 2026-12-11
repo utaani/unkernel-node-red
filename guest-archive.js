@@ -1,4 +1,4 @@
-import { loadRuntimeArchive, restoreInBrowser } from './browser-restore.js?v=e33fa0c';
+import { loadRuntimeArchive, restoreInBrowser } from './browser-restore.js?v=8c60aa6';
 import { validName, tailnetProfileInUse } from './tailnet.js?v=archive-1';
 
 export const trackGuestProcess = "sh -c 'echo $$ >/tmp/guest-export-node.pid; NODE_OPTIONS=--require=/tmp/guest-export-shutdown.cjs exec sh /data/start-guest'\n";
@@ -25,7 +25,7 @@ export async function prepareGuestArchive(guest) {
   if (result.exitCode !== 0) throw new Error('Could not prepare guest shutdown');
 }
 
-const runtimeVersion = 'v0.3.0-261208-e33fa0c';
+const runtimeVersion = 'v0.3.0-261211-8c60aa6';
 const stopNodeRed = `
 set -eu
 pid=$(cat /tmp/guest-export-node.pid)
