@@ -2,6 +2,10 @@
 
 Changes to the public browser demo, grouped by commit date.
 
+## 2026-12-18
+
+- Rebuild and verify the saved initial state for fast startup when startup recovers after downloading fresh runtime files. ([78f9cf6](https://github.com/utaani/unkernel-node-red/commit/78f9cf6cc8e7e31b76bdc95915e3b71a6f681260))
+
 ## 2026-12-11
 
 - Update the unkernel SDK and Alpine image to `v0.3.0-261211-8c60aa6` for the upstream HTTP disk cache, worker, and SMP improvements, while retaining support for approved guest archives from earlier releases. ([f5d6814](https://github.com/utaani/unkernel-node-red/commit/f5d68149e75f0730dd84d76046a392ef810d66a3))
