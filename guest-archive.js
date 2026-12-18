@@ -1,4 +1,4 @@
-import { loadRuntimeArchive, restoreInBrowser } from './browser-restore.js?v=fast-rebuild-1';
+import { loadRuntimeArchive, restoreInBrowser } from './browser-restore.js?v=manual-snapshot-1';
 import { validName, tailnetProfileInUse } from './tailnet.js?v=archive-1';
 
 export const trackGuestProcess = "sh -c 'echo $$ >/tmp/guest-export-node.pid; NODE_OPTIONS=--require=/tmp/guest-export-shutdown.cjs exec sh /data/start-guest'\n";
@@ -85,7 +85,7 @@ async function readArchiveManifest(file) {
   return { manifest, length };
 }
 
-export function setupGuestArchive({ localize, status, getGuest, leaveGuest, ownsTailnetProfile }) {
+export function setupGuestArchive({ localize, status, getGuest, leaveGuest, ownsTailnetProfile, startupOptions = () => new URLSearchParams(location.search) }) {
   const save = document.querySelector('#guest-export');
   const restore = document.querySelector('#guest-import');
   const input = document.querySelector('#guest-archive');
@@ -249,8 +249,8 @@ export function setupGuestArchive({ localize, status, getGuest, leaveGuest, owns
           types: [{ description: 'unkernel guest', accept: { 'application/octet-stream': ['.ukguest'] } }],
         });
       }
-      const device = new URLSearchParams(location.search).get('tailnet');
-      const wispRelay = parseWispRelay(new URLSearchParams(location.search).get('wisp') ?? '', localize);
+      const device = startupOptions().get('tailnet');
+      const wispRelay = parseWispRelay(startupOptions().get('wisp') ?? '', localize);
       status.textContent = localize('保存用ランタイムを準備しています…', 'Preparing the saved runtime…');
       const runtime = await loadRuntimeArchive();
 

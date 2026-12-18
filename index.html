@@ -140,6 +140,8 @@ body.terminal-resizing { cursor: ns-resize; user-select: none }
     <button type="button" data-parameter="cpus" data-value="2">Copy example URL</button>
   </div>
   <p id="help-copy-status" role="status"></p>
+  <p><strong><code>?snapshot=&lt;ID&gt;</code></strong></p>
+  <p id="help-snapshot"></p>
   <footer><form method="dialog"><button id="help-close">Close</button></form></footer>
 </dialog>
 <dialog id="tailnet-dialog" aria-labelledby="tailnet-title">
@@ -201,6 +203,11 @@ body.terminal-resizing { cursor: ns-resize; user-select: none }
     <div id="popup-screen"></div>
   </main>
 </template>
-<script type="module" src="./environment-menu.js?v=node-pages-1"></script>
-<script type="module" src="./boot.js?v=fast-rebuild-1"></script>
+<script type="module" src="./environment-menu.js?v=manual-snapshot-1"></script>
+<dialog id="snapshot-dialog">
+  <h2></h2>
+  <div class="snapshot-body"></div>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<script type="module" src="./boot.js?v=manual-snapshot-1"></script>
 </html>

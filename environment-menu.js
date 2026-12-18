@@ -25,9 +25,10 @@ const labels = {
   'help-intro': t('通常は URL を開くだけで起動します。接続先の指定やクリーン起動には、次の引数を使えます。', 'Open the URL to start normally. Use these parameters to configure a connection or start clean.'),
   'help-wisp': t('外向き通信に使う Wisp リレーを指定します。wss://、またはローカルホストの ws:// が使えます。', 'Sets the Wisp relay for outbound connections. Use wss://, or ws:// for a loopback relay.'),
   'help-tailnet': t('このタブで使う Tailscale の端末名を指定します。初回は Tailscale 設定からログインしてください。', 'Sets the Tailscale device name for this tab. Sign in from Tailscale settings the first time.'),
-  'help-fresh': t('この起動では保存済みの初期状態を使わず、空の Node-RED を起動します。', 'Start with an empty Node-RED without using the saved initial state for this launch.'),
+  'help-fresh': t('空の Node-RED を起動します。', 'Start with an empty Node-RED.'),
   'help-fresh-all': t('空の Node-RED を起動し、カーネルと配布イメージも取得し直します。', 'Start with an empty Node-RED and fetch the kernel and images again.'),
   'help-cpus': t('ゲストの CPU 数を 1 または 2 に指定します。既定値は 1 です。ブラウザ環境によっては 1 CPU で起動します。', 'Request 1 or 2 guest CPUs. The default is 1. Some browser environments can only start 1 guest CPU.'),
+  'help-snapshot': t('保存時に表示される ID を単独で指定し、保存した状態から再開します。', 'Use the saved snapshot ID by itself to resume the saved guest.'),
   'help-close': t('閉じる', 'Close'),
 };
 for (const [id, label] of Object.entries(labels)) byId(id).textContent = label;

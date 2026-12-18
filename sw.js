@@ -14,7 +14,7 @@ self.addEventListener('fetch', event => {
     event.respondWith(archiveResponse(event.request, url));
   } else if (url.origin === self.location.origin && url.pathname.startsWith(prefix)) {
     event.respondWith(proxy(event.request, url));
-  } else if (event.request.mode === 'navigate' && url.searchParams.get('cpus') === '2' &&
+  } else if (event.request.mode === 'navigate' && (url.searchParams.get('cpus') === '2' || url.searchParams.has('snapshot')) &&
       (url.pathname === new URL(self.registration.scope).pathname ||
        url.pathname === new URL('index.html', self.registration.scope).pathname)) {
     event.respondWith(isolatedPage(event.request));

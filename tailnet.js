@@ -154,7 +154,7 @@ export async function tailnetProfileInUse(name) {
   return held.some(lock => lock.name === storageKey + name);
 }
 
-export function setupTailnet(localize, allowReload) {
+export function setupTailnet(localize, allowReload, optionsFromUrl, restartGuest, savedExitNode) {
   const button = document.querySelector('#tailnet-open');
   const dialog = document.querySelector('#tailnet-dialog');
   const form = document.querySelector('#tailnet-form');
@@ -172,7 +172,7 @@ export function setupTailnet(localize, allowReload) {
   let editorAddress;
   let editorPassword;
   let changingEditor = false;
-  const name = new URLSearchParams(location.search).get('tailnet');
+  const name = (optionsFromUrl ?? new URLSearchParams(location.search)).get('tailnet');
   let client;
   let previous;
   let currentExit = '';
@@ -255,6 +255,7 @@ export function setupTailnet(localize, allowReload) {
   });
 
   function restart(next) {
+    if (restartGuest) return void restartGuest(next);
     if (!allowReload()) return;
     const url = new URL(location.href);
     if (next) url.searchParams.set('tailnet', next);
@@ -375,7 +376,7 @@ export function setupTailnet(localize, allowReload) {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey + name) || '{}');
       previous = saved.state;
-      currentExit = typeof saved.exitNode === 'string' ? saved.exitNode : '';
+      currentExit = savedExitNode ?? (typeof saved.exitNode === 'string' ? saved.exitNode : '');
       message.textContent = t('接続を準備中…', 'Preparing connection…');
       return { tailscale: { hostname: 'node-red-' + name, state: previous, exitNode: currentExit || undefined }, onTailscale: onEvent };
     } catch (error) {
@@ -393,7 +394,7 @@ export function setupTailnet(localize, allowReload) {
     release?.();
   }
 
-  return { options, close, ownsProfile: other => locked && name === other, attach(vm) {
+  return { options, close, selectedExitNode: () => currentExit, connectionStatus: () => message.textContent, ownsProfile: other => locked && name === other, attach(vm) {
     client = vm.tailscale;
     vm.exited.then(close);
   }, guestReady(vm) {

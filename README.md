@@ -16,17 +16,13 @@ This demo uses [unkernel](https://github.com/pithings/unkernel) to run [Node-RED
 
 Your changes are saved in the session running in that tab. Reloading the entire demo page starts a fresh session. To keep your flows, export them as JSON from the Node-RED menu. To save installed nodes and settings as well, choose **Actions → Node-RED Backup & Restore → Backup**.
 
-## Fast startup
+## Startup and snapshots
 
-On the first launch, the app saves a running, empty Node-RED environment in your browser. When you reopen the page in the same browser profile, it automatically starts from that saved initial state. If no compatible initial state is available, the app creates a new one.
+Regular startup reuses the browser’s HTTP cache. Use `?fresh=all` to fetch the runtime images again. A failed regular startup retries with freshly downloaded files.
 
-Fast startup also works with `?tailnet=<device-name>` when no Wisp relay is configured. Each device name has its own saved initial state, so you can start different devices in separate windows at the same time. With `?wisp=`, the app starts normally.
+To keep a running guest in this browser, choose **Actions → Save snapshot…**. The confirmation shows a startup URL of the form `?snapshot=<ID>`. Use it by itself. It resumes the guest with the saved CPU and network settings. **Manage snapshots…** lists saved states and lets you start, copy the URL, or delete them. The parent window displays the snapshot name and offers **Startup details**.
 
-Use `?fresh=1` to start without the saved initial state, or `?fresh=all` to also fetch the runtime images again. See **Actions → Help** for example URLs.
-
-The startup status shows memory saving, disk saving, and a startup check. Keep the tab open until the initial state has been saved. With `fresh=all`, configurations eligible for fast startup rebuild their saved initial state. If startup fails, the demo downloads fresh runtime files and tries again. For configurations eligible for fast startup, it rebuilds and verifies the initial state during recovery. Open the same URL again to use the rebuilt state.
-
-Fast startup saves the initial state of the unkernel virtual machine with an empty Node-RED instance running. To keep your Node-RED flows, settings, and installed nodes, use **Actions → Node-RED Backup & Restore… → Backup**, described below.
+Changing Wisp or Tailscale settings from the menu may restart the guest with the same writable disk. Save again to give the changed guest its own URL. Existing snapshots keep their saved configuration and disk. Use a `.ukguest` file to move a disk between browsers.
 
 ## How it works
 
@@ -105,6 +101,7 @@ Open the published page as usual to start with the default settings. To change a
 
 - `?wisp=<URL>` sets the Wisp relay for outbound connections.
 - `?tailnet=<device-name>` selects the Tailscale device name for this tab.
+- `?snapshot=<ID>` resumes a saved local snapshot. Specify it by itself.
 - `?fresh=1` starts with an empty guest. `?fresh=all` also fetches the kernel and runtime images again.
 - `?cpus=2` requests two guest CPUs in a supported browser environment. An extra CPU lets the guest run tasks in parallel, which can speed up startup or node installation and improve responsiveness when using the terminal while flows are running. The default is one CPU. The toolbar shows the actual CPU count.
 
