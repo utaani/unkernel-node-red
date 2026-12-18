@@ -4,6 +4,7 @@ Changes to the public browser demo, grouped by commit date.
 
 ## 2026-12-18
 
+- Add explicit browser-local guest snapshots with startup URLs, management and startup details. Keep working files when restarting to change network settings. Regular startup reuses the browser HTTP cache. ([fdda988](https://github.com/utaani/unkernel-node-red/commit/fdda988074282b45797b12c6732a875d4e6bab76))
 - Rebuild and verify the saved initial state for fast startup when startup recovers after downloading fresh runtime files. ([78f9cf6](https://github.com/utaani/unkernel-node-red/commit/78f9cf6cc8e7e31b76bdc95915e3b71a6f681260))
 
 ## 2026-12-11
