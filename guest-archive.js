@@ -1,4 +1,4 @@
-import { loadRuntimeArchive, restoreInBrowser } from './browser-restore.js?v=8c60aa6';
+import { loadRuntimeArchive, restoreInBrowser } from './browser-restore.js?v=fast-rebuild-1';
 import { validName, tailnetProfileInUse } from './tailnet.js?v=archive-1';
 
 export const trackGuestProcess = "sh -c 'echo $$ >/tmp/guest-export-node.pid; NODE_OPTIONS=--require=/tmp/guest-export-shutdown.cjs exec sh /data/start-guest'\n";

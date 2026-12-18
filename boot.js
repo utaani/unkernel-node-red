@@ -1,5 +1,5 @@
-import { siteRoot, workerURL as workerUrl } from './browser-restore.js?v=8c60aa6';
-import { parseWispRelay, prepareGuestArchive, setupGuestArchive, trackGuestProcess } from './guest-archive.js?v=8c60aa6';
+import { siteRoot, workerURL as workerUrl } from './browser-restore.js?v=fast-rebuild-1';
+import { parseWispRelay, prepareGuestArchive, setupGuestArchive, trackGuestProcess } from './guest-archive.js?v=fast-rebuild-1';
 import { createKernel } from './sdk-v0261211/web.mjs';
 import { prepareTailnetGuest, setupTailnet } from './tailnet.js?v=archive-1';
 import { enableTerminal } from './terminal/session.js?v=panel-4';
@@ -179,7 +179,7 @@ async function copyDisk(disks, from, to) {
   return bytes;
 }
 
-async function boot(backupFile, attempt, retry, context) {
+async function boot(backupFile, attempt, retry, context, skipFastStartup) {
   const downloadAgain = reloadImages || retry;
   const relay = new URLSearchParams(location.search).get('wisp');
   const wispStatus = document.querySelector('#wisp-status');
@@ -222,7 +222,7 @@ async function boot(backupFile, attempt, retry, context) {
   let seedAutomatically = false;
   const automaticDisk = tailscale ? 'startup-tailnet-8c60aa6-editor1-data3-768m-archive1-' + configuredCpus + 'cpu-' + tailscale.hostname : defaultAutomaticDisk;
   const automaticReadyKey = automaticDisk + ':ready';
-  const autoEligible = savedCpus === undefined && !retry && fresh !== '1' &&
+  const autoEligible = savedCpus === undefined && !skipFastStartup && fresh !== '1' &&
     !backupFile && !wispEnabled && (tailscale || !argumentsFromUrl.has('tailnet'));
   if (autoEligible) {
     const releaseAutomatic = await lockAutomaticDisk(automaticDisk);
@@ -231,13 +231,14 @@ async function boot(backupFile, attempt, retry, context) {
     } else {
       attempt.release = releaseAutomatic;
       attempt.readyKey = automaticReadyKey;
+      attempt.rebuilding = retry;
       const root = await navigator.storage.getDirectory();
       const disks = await root.getDirectoryHandle('kwdisk', { create: true });
       const working = automaticDisk + '-v1';
       const pristine = working + '-pristine';
       automaticDirectories = { disks, working, pristine };
       Object.assign(disk, { name: automaticDisk, mode: 'persistent', backend: 'opfs' });
-      if (!reloadImages && localStorage.getItem(automaticReadyKey)) {
+      if (!downloadAgain && localStorage.getItem(automaticReadyKey)) {
         restore = await snapshotRecord('readonly', undefined, automaticDisk);
         if (!restore) throw new Error('Saved startup snapshot is missing');
         await disks.removeEntry(working, { recursive: true }).catch(ignoreMissing);
@@ -249,7 +250,7 @@ async function boot(backupFile, attempt, retry, context) {
         await disks.removeEntry(working, { recursive: true }).catch(ignoreMissing);
         await disks.removeEntry(pristine, { recursive: true }).catch(ignoreMissing);
         seedAutomatically = true;
-        startupNotice.textContent = reloadImages
+        startupNotice.textContent = downloadAgain
           ? localize('高速起動用の初期状態を作り直しています…', 'Rebuilding the initial state for fast startup…')
           : localize('高速起動用の初期状態を準備しています…', 'Preparing the initial state for fast startup…');
       }
@@ -349,7 +350,9 @@ async function boot(backupFile, attempt, retry, context) {
       vm = await startKernel(snapshot);
       await checkNodeRed();
       localStorage.setItem(automaticReadyKey, '1');
-      startupNotice.textContent = localize('高速起動用の初期状態を保存しました。', 'Initial state saved for fast startup.');
+      startupNotice.textContent = retry
+        ? localize('再試行で起動し、高速起動用の初期状態を作り直しました。', 'Started on retry and rebuilt the initial state for fast startup.')
+        : localize('高速起動用の初期状態を保存しました。', 'Initial state saved for fast startup.');
     } catch (error) {
       if (stopped || tailscale) throw error;
       console.warn('Could not save the initial state:', error);
@@ -506,11 +509,15 @@ async function start(file) {
     return;
   }
   const context = {};
-  for (const retry of [false, true]) {
+  let fallbackWithoutSnapshot = false;
+  for (const mode of ['normal', 'retry', 'fresh-files-only']) {
+    const retry = mode !== 'normal';
+    const skipFastStartup = mode === 'fresh-files-only';
+    if (skipFastStartup && !fallbackWithoutSnapshot) break;
     const attempt = {};
     try {
-      await boot(file, attempt, retry, context);
-      if (retry) {
+      await boot(file, attempt, retry, context, skipFastStartup);
+      if (retry && !attempt.rebuilding) {
         startupNotice.textContent = localize('配布ファイルを取り直し、再試行で起動しました。',
           'Started successfully after downloading fresh files.');
       }
@@ -540,6 +547,15 @@ async function start(file) {
         window.removeEventListener('beforeunload', confirmPageExit);
       }
       vm = undefined;
+      if (attempt.rebuilding) {
+        // The snapshot needs the stable image URL. Keep the standalone
+        // download fallback if that URL or snapshot storage fails again.
+        fallbackWithoutSnapshot = true;
+        startupNotice.textContent = localize('初期状態を作り直せなかったため、再取得した配布ファイルで起動しています…',
+          'Could not rebuild the initial state. Starting with freshly downloaded files…');
+        status.textContent = '';
+        continue;
+      }
       if (retry || (reloadImages && !attempt.release)) {
         tailnet.close();
         if (retry) startupNotice.textContent = '';
