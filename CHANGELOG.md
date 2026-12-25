@@ -2,6 +2,10 @@
 
 Changes to the public browser demo, grouped by commit date.
 
+## 2026-12-25
+
+- Add an Actions menu with local Wisp relay commands for Windows, Linux, and macOS, plus a downloadable Windows launcher. ([19bdf25](https://github.com/utaani/unkernel-node-red/commit/19bdf25c7baa5491cecbaf8b43bfd53e2215c7e0))
+
 ## 2026-12-18
 
 - Add explicit browser-local guest snapshots with startup URLs, management and startup details. Keep working files when restarting to change network settings. Regular startup reuses the browser HTTP cache. ([fdda988](https://github.com/utaani/unkernel-node-red/commit/fdda988074282b45797b12c6732a875d4e6bab76))
