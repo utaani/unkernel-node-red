@@ -6,6 +6,7 @@ const trigger = byId('environment-open');
 const menu = byId('editor-actions');
 const backup = byId('backup-dialog');
 const help = byId('help-dialog');
+const wispCommand = byId('wisp-command-dialog');
 const labels = {
   status: t('Node-RED を起動しています…', 'Starting Node-RED…'),
   'tailnet-open': t('Tailscale 設定…', 'Tailscale settings…'),
@@ -20,6 +21,12 @@ const labels = {
   'backup-title': t('Node-RED 環境のバックアップ・リストア', 'Node-RED Backup & Restore'),
   'backup-description': t('デプロイ済みフロー、設定、追加ノードをファイルに保存・復元します。', 'Save or restore deployed flows, settings, and installed nodes as a file.'),
   'backup-close': t('閉じる', 'Close'),
+  'wisp-command-open': t('ローカル Wisp の起動コマンド…', 'Start a local Wisp relay…'),
+  'wisp-command-title': t('ローカル Wisp の起動コマンド', 'Start a local Wisp relay'),
+  'wisp-command-description': t('このブラウザを使っている PC に Node.js と npm が必要です。リレーは 127.0.0.1:18887 で待ち受けます。', 'Install Node.js and npm on the computer running this browser. The relay listens on 127.0.0.1:18887.'),
+  'wisp-command-copy': t('コマンドをコピー', 'Copy command'),
+  'wisp-command-download': t('起動ファイルを保存 (.cmd)', 'Download launcher (.cmd)'),
+  'wisp-command-close': t('閉じる', 'Close'),
   'help-open': t('ヘルプ…', 'Help…'),
   'help-title': t('unkernel 環境のヘルプ', 'unkernel Environment Help'),
   'help-intro': t('通常は URL を開くだけで起動します。接続先の指定やクリーン起動には、次の引数を使えます。', 'Open the URL to start normally. Use these parameters to configure a connection or start clean.'),
@@ -39,11 +46,12 @@ menu.addEventListener('click', event => {
   menu.hidePopover();
   if (button.id === 'backup-open') backup.showModal();
   if (button.id === 'help-open') help.showModal();
+  if (button.id === 'wisp-command-open') wispCommand.showModal();
 });
 backup.addEventListener('click', event => {
   if (['backup', 'restore'].includes(event.target.id)) backup.close();
 });
-for (const id of ['backup-dialog', 'help-dialog', 'tailnet-dialog']) {
+for (const id of ['backup-dialog', 'help-dialog', 'tailnet-dialog', 'wisp-command-dialog']) {
   byId(id).addEventListener('close', () => trigger.focus());
 }
 
@@ -62,3 +70,43 @@ for (const button of help.querySelectorAll('[data-parameter]')) {
     }
   });
 }
+
+const platform = byId('wisp-command-platform');
+const commandText = byId('wisp-command-text');
+const download = byId('wisp-command-download');
+const result = byId('wisp-command-result');
+const relayArgs = '--yes --package=@mercuryworkshop/wisp-js@0.5.3 wisp-js-server --host 127.0.0.1 --port 18887';
+
+function showRelayCommand() {
+  const windows = platform.value === 'windows';
+  commandText.textContent = (windows ? 'npx.cmd' : 'npx') + ' ' + relayArgs;
+  download.hidden = !windows;
+  byId('wisp-command-terminal').textContent = windows
+    ? t('PowerShell に貼り付けるか、保存した .cmd をダブルクリックします。', 'Paste into PowerShell or double-click the downloaded .cmd file.')
+    : t('デスクトップのターミナルを開き、コマンドを貼り付けます。', 'Open the desktop terminal and paste the command.');
+  result.textContent = '';
+}
+
+const hostPlatform = navigator.userAgentData?.platform ?? navigator.platform;
+platform.value = /win/i.test(hostPlatform) ? 'windows' : /mac/i.test(hostPlatform) ? 'mac' : 'linux';
+platform.addEventListener('change', showRelayCommand);
+showRelayCommand();
+
+byId('wisp-command-copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(commandText.textContent);
+    result.textContent = t('コマンドをコピーしました。', 'Command copied.');
+  } catch {
+    result.textContent = t('表示されているコマンドを選択してコピーしてください。', 'Select and copy the displayed command.');
+  }
+});
+
+download.addEventListener('click', () => {
+  const script = '@echo off\r\ncall npx.cmd ' + relayArgs + '\r\nif errorlevel 1 pause\r\n';
+  const url = URL.createObjectURL(new Blob([script], { type: 'text/plain' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'start-wisp.cmd';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+});

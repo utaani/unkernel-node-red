@@ -34,7 +34,7 @@ with zipfile.ZipFile(runtime) as bundle:
         entries.append(dict(path=item.filename, size=item.file_size, prefix=encode(data[cursor:start])))
         cursor = start + item.file_size
 layout = dict(entries=entries, tail=encode(data[cursor:]), sha256=digest)
-(site / "archive-runtime-layout-manual-snapshot-1.json").write_text(json.dumps(layout, separators=(",", ":")) + "\n")
+(site / "archive-runtime-layout-wisp-command-1.json").write_text(json.dumps(layout, separators=(",", ":")) + "\n")
 approved = site / "approved-runtime.sha256"
 hashes = approved.read_text().split() if approved.exists() else []
 approved.write_text("\n".join(dict.fromkeys([*hashes, digest])) + "\n")

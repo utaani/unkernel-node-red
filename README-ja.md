@@ -121,6 +121,8 @@ Alpine イメージ、対応する unkernel、ゲストの書き込みディス�
 
 ブラウザが稼働しているホスト OS で、Node.js と npm が使える端末を開きます。Windows の PowerShell では次のコマンドで Wisp リレーを起動します。macOS や Linux では `npx.cmd` を `npx` に置き換えてください。 [wisp-js の公式ドキュメント](https://github.com/MercuryWorkshop/wisp-js#server-cli)
 
+「操作」→「ローカル Wisp の起動コマンド…」で OS を選び、コマンドをコピーできます。Windows では起動用の `.cmd` を保存してダブルクリックする方法もあります。
+
 ```powershell
 npx.cmd --yes --package=@mercuryworkshop/wisp-js@0.5.3 wisp-js-server --host 127.0.0.1 --port 18887
 ```

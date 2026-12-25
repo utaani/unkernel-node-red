@@ -1,7 +1,7 @@
 import { clearAbandonedDisks, discardWorkingDisk, diskDirectory, diskLock, findSnapshot, markWorkingDisk, restoreSnapshot } from './snapshots.js';
 import { installSnapshotMenu } from './snapshot-menu.js';
-import { siteRoot, workerURL as workerUrl } from './browser-restore.js?v=manual-snapshot-1';
-import { parseWispRelay, prepareGuestArchive, setupGuestArchive, trackGuestProcess } from './guest-archive.js?v=manual-snapshot-1';
+import { siteRoot, workerURL as workerUrl } from './browser-restore.js?v=wisp-command-1';
+import { parseWispRelay, prepareGuestArchive, setupGuestArchive, trackGuestProcess } from './guest-archive.js?v=wisp-command-1';
 import { createKernel } from './sdk-v0261211/web.mjs';
 import { prepareTailnetGuest, setupTailnet } from './tailnet.js?v=manual-snapshot-1';
 import { enableTerminal } from './terminal/session.js?v=panel-4';

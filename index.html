@@ -66,6 +66,7 @@ body.terminal-resizing { cursor: ns-resize; user-select: none }
     <button id="open-terminal" type="button" aria-controls="terminal-panel" aria-expanded="false" disabled>Terminal</button>
     <button id="guest-export" type="button" disabled>Save guest to file…</button>
     <button id="guest-import" type="button">Restore guest from file…</button>
+    <button id="wisp-command-open" type="button" aria-haspopup="dialog">Start a local Wisp relay…</button>
     <button id="tailnet-open" type="button" aria-haspopup="dialog">Tailscale settings…</button>
   </div>
   <hr>
@@ -110,6 +111,22 @@ body.terminal-resizing { cursor: ns-resize; user-select: none }
     <button id="restore" type="button">Restore</button>
     <form method="dialog"><button id="backup-close">Close</button></form>
   </footer>
+</dialog>
+<dialog id="wisp-command-dialog" class="environment-dialog" aria-labelledby="wisp-command-title">
+  <h2 id="wisp-command-title">Start a local Wisp relay</h2>
+  <p id="wisp-command-description"></p>
+  <label for="wisp-command-platform">OS</label>
+  <select id="wisp-command-platform">
+    <option value="windows">Windows</option>
+    <option value="linux">Linux</option>
+    <option value="mac">macOS</option>
+  </select>
+  <p id="wisp-command-terminal"></p>
+  <code id="wisp-command-text"></code>
+  <p><button id="wisp-command-copy" type="button">Copy command</button>
+    <button id="wisp-command-download" type="button">Download .cmd</button></p>
+  <p id="wisp-command-result" role="status"></p>
+  <footer><form method="dialog"><button id="wisp-command-close">Close</button></form></footer>
 </dialog>
 <dialog id="help-dialog" class="environment-dialog" aria-labelledby="help-title">
   <h2 id="help-title">unkernel Environment Help</h2>
@@ -203,11 +220,11 @@ body.terminal-resizing { cursor: ns-resize; user-select: none }
     <div id="popup-screen"></div>
   </main>
 </template>
-<script type="module" src="./environment-menu.js?v=manual-snapshot-1"></script>
+<script type="module" src="./environment-menu.js?v=wisp-command-1"></script>
 <dialog id="snapshot-dialog">
   <h2></h2>
   <div class="snapshot-body"></div>
   <form method="dialog"><button>Close</button></form>
 </dialog>
-<script type="module" src="./boot.js?v=manual-snapshot-1"></script>
+<script type="module" src="./boot.js?v=wisp-command-1"></script>
 </html>

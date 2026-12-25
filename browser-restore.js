@@ -17,7 +17,7 @@ export async function loadRuntimeArchive() {
     return new Blob([await response.arrayBuffer()]);
   }
   // The static site already carries the ZIP's uncompressed files. Reuse them.
-  const response = await fetch(new URL('archive-runtime-layout-manual-snapshot-1.json', siteRoot));
+  const response = await fetch(new URL('archive-runtime-layout-wisp-command-1.json', siteRoot));
   if (!response.ok) throw new Error('Runtime layout HTTP ' + response.status);
   const layout = await response.json();
   const decode = encoded => Uint8Array.from(atob(encoded), character => character.charCodeAt(0));

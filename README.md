@@ -121,6 +121,8 @@ The demo starts offline by default. Set `?wisp=` in the demo URL to connect the 
 
 On the host running your browser, open a terminal with Node.js and npm available. In Windows PowerShell, run the following command to start the Wisp relay. On macOS or Linux, use `npx` in place of `npx.cmd`. [wisp-js documentation](https://github.com/MercuryWorkshop/wisp-js#server-cli)
 
+Under **Actions → Start a local Wisp relay…**, select your OS and copy the command. On Windows you can also download and double-click the `.cmd` launcher.
+
 ```powershell
 npx.cmd --yes --package=@mercuryworkshop/wisp-js@0.5.3 wisp-js-server --host 127.0.0.1 --port 18887
 ```
